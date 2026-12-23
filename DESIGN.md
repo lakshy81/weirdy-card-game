@@ -127,22 +127,31 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
 
 ## Screens
 
-1. **Home:** your name, Create Game, and Join Game (enter a code).
+1. **Home:** your name, Create Game, and Join Game (enter a code). In phase 1 it has your name, the number of players (3 to 6; the other seats are computer players), Start Game, and a short "How to play" for the number of players chosen: a compact grid of this game's facts (players, decks, ranks used, the lowest card, cards used, dealt and set aside, the score to win), then the rules in brief. The name and number of players are remembered on the device.
 2. **Room:** the seats, the code and a Share Link button, and for the host, Add Computer Player and Start.
 3. **Table:**
    - your cards along the bottom;
    - the other players around the table, each with their bid, tricks won and score;
-   - the trick in the middle and the trump suit;
+   - the trick in the middle and, beside it, the trump suit on a gold coin (round, so it isn't taken for a played card);
    - controls for bidding (0 to 11) and choosing trump when it's your turn;
    - the time left for the current turn;
    - the reaction emoji;
-   - for the host, Pause and Resume.
+   - for the host, Pause and Resume;
+   - a Rules button, which shows the same facts and rules as "How to play" (in a local game it pauses the game while open).
 
-   Cards you can't play are dimmed. Seats that are away, and moves a computer made for a player, are marked.
+   Cards you can't play are dimmed, and only playable cards can be clicked. A line in the middle says what's happening ("Ada is bidding…", "Your lead"). Between tricks, the trick just won stays on the table, with the winning card marked, until the next card is led. Seats that are away, and moves a computer made for a player, are marked.
 4. **End of hand:** each player's bid, tricks and points, and the new scores.
 5. **Game over:** the winner, the final scores, and Play Again (a new game with the same players).
 
-The layout works on a phone held upright and on a computer screen.
+The layout works on a phone held upright and on a computer screen. On a phone, the cards in your hand overlap so all 11 fit; the large rank and suit in each card's corner stay visible. On larger screens the same layout is scaled up (text, cards, buttons), with a gap between suits in your hand.
+
+Cards use a four-colour deck, so every suit looks different: ♠ black, ♥ red, ♦ blue, ♣ green. The rank is in a classic card typeface (Georgia), and Jacks, Queens and Kings have a picture: ♞ (a knight, the old "knave"), ♛ and ♚. Trump cards have a gold border wherever they are. When a trick is finished it is shown for a moment: no one is highlighted and the end of the hand isn't shown yet, while the winning card is lifted, with "wins" under it. Then the winner is highlighted as the next leader. Cards you can't play are greyed. On narrow phones the top bar leaves out the trump suit, which the coin by the trick shows. Headings, the tagline and status lines use balanced wrapping, so a line never ends with one word left alone.
+
+The Rules window has a × to close it, keeps clear of the screen's edges and scrolls inside if needed. On larger screens it is wider, with its facts four to a row.
+
+**Pause.** Pause, at the top, stops the computer players until Resume. When they start again, each takes its full time for its move. In online games only the host can pause (see "Pause" above).
+
+**Phase 1 code.** The screens are in `packages/web/src/components`, and they talk to the game through the `GameClient` interface (`packages/web/src/game/client.ts`). `LocalGame` (`local.ts`) is the version where everything runs in the browser: the person is seat 0, computer players fill the other seats, each computer player takes 2 seconds to move, and a finished trick is shown for 2 seconds (`isShowingTrick` in the interface) before the game goes on, so a computer player leading the next trick starts 4 seconds after it. If it's the person's lead, they can play at once.
 
 ## Phases
 
@@ -175,13 +184,19 @@ The screens talk to the game through one interface with two versions: a local on
   - pause stopping the clocks, and resume restarting them from the full minute;
   - only the host being able to pause;
   - only the listed reactions being accepted, and no more than one every 2 seconds.
-- **Screens (end-to-end tests with Playwright, from phase 2).** A browser plays through a game.
+- **The local game (unit tests).** Computer players move on their own, after their 2 seconds, and never for the person; pause holds them and resume gives them their full time again; a finished trick is shown before the next leader moves, after the last trick too, held while paused, and ended at once when the person leads; illegal moves are refused with a reason, a whole game plays through, and closing a game stops its computer players.
+- **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, and that the name and number of players are remembered.
 
 ## Working on it
 
 Node.js (version 22 or later) is needed. In the repository folder:
 - `npm install` once, to fetch the tools;
-- `npm run check` to check the types and run every test.
+- `npm run check` to check the types and run the unit tests (a few seconds);
+- `npm run dev` to run the game at http://localhost:5173 on this Mac;
+- `npm run dev:wifi` to also open it to phones and computers on the same Wi-Fi, at the address it prints;
+- `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests, or `npm run check:all` for everything.
+
+Two options in the address help with testing: `?seed=123` deals the same game again, and `?fast` makes computer players move at once, for example http://localhost:5173/?seed=123&fast.
 
 ## Questions for later
 
