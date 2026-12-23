@@ -60,13 +60,13 @@ The engine is a set of functions over a game state. Nothing in it changes a stat
 ## Computer players
 
 A computer player is a function that is given only `view(state, seat)`, never the full state, so it can't see other players' cards. It returns one of the legal actions. The first version uses simple, explainable rules of thumb:
-- **Bidding:** count the likely tricks in its hand. Jacks and Aces are strong, and so are long suits that could become trump. Bid about that many.
+- **Bidding:** count the likely tricks in its hand. Jacks and Aces are strong, and so are long suits that could become trump. Scale that by the number of players: with more players a card is more likely to be beaten, and with two decks every card has a twin. Bid about that many. The values are measured from simulated games, so that computer players' bids average close to an even share of the 11 tricks and about 70% of bids are made.
 - **Trump:** if it wins the bidding, choose the suit where it holds the most cards and the highest ones.
 - **Play:**
   - While it still needs tricks to make its bid, win the trick as cheaply as possible, or throw away its lowest card when it can't win.
   - Once its bid is made (or when it bid 0), avoid winning.
 
-Stronger or weaker computer players (difficulty levels) can be added later without changing the engine.
+Stronger or weaker computer players (difficulty levels) can be added later without changing the engine. [COMPUTER-PLAYERS.md](COMPUTER-PLAYERS.md) describes the computer players' strategy in full, their known weaknesses, and ideas for different strengths.
 
 ## What each player sees
 
@@ -176,6 +176,12 @@ The screens talk to the game through one interface with two versions: a local on
   - only the host being able to pause;
   - only the listed reactions being accepted, and no more than one every 2 seconds.
 - **Screens (end-to-end tests with Playwright, from phase 2).** A browser plays through a game.
+
+## Working on it
+
+Node.js (version 22 or later) is needed. In the repository folder:
+- `npm install` once, to fetch the tools;
+- `npm run check` to check the types and run every test.
 
 ## Questions for later
 
