@@ -1,0 +1,182 @@
+# Weirdy: design
+
+How the Weirdy card game program is built. The game itself is described in [RULES.md](RULES.md). This document describes the program as it is meant to be; it is updated as the program changes.
+
+## Requirements
+
+1. Weirdy is played online, on iPhone, Android and the web, by 3 to 6 players.
+2. Any seat can be a person or a computer player.
+3. People find each other with an invite link or a short code. A public list of open games may come in a later version, so rooms are designed to allow one.
+4. No accounts: a player types a name, which their device remembers. The game stores no personal data.
+5. No player can see another player's cards, even by inspecting what their own browser receives.
+6. A player whose phone sleeps or loses connection can come back to their seat in the same game.
+7. A game never stalls: a player who doesn't move within a minute has a computer move for them. The host can pause the clock.
+8. Players can react with emoji from a fixed set of friendly ones.
+9. The rules exist in one place, and are thoroughly tested.
+10. The first version looks clean and simple: classic cards drawn in code on a green table, with clear text for bids and scores.
+
+## Overview
+
+The program is written in TypeScript, so one language serves the game server, the computer players and the screens. It has four parts, each a package in one repository (npm workspaces):
+
+| Part | Folder | What it does |
+|---|---|---|
+| Rules engine | `packages/engine` | The rules of Weirdy as code: dealing, bidding, trump, legal plays, who wins a trick, scoring and the end of the game. It has no screens, network or timers, so it is quick to test. |
+| Computer players | `packages/bots` | Decide a bid, a trump suit and a card to play, from what that seat is allowed to see. |
+| Game server | `packages/server` | The referee for online games: holds rooms and games, deals, checks every move with the engine, runs the computer players, and sends each player only what they may see. |
+| Screens | `packages/web` | The web app people play in, on phones and computers. Built with React and Vite. Later packaged as iPhone and Android apps with Capacitor. |
+
+Everything a player can do goes through the engine. The server never decides a rule itself, and the screens use the engine's answers for hints (for example, which cards are playable), but the server checks again.
+
+## Rules engine
+
+The engine is a set of functions over a game state. Nothing in it changes a state in place; each move returns a new state, which makes games easy to test, replay and save.
+
+- `newGame(players, options)`: seats the players (3 to 6, in seat order going left), picks the first dealer at random, and deals the first hand.
+- `legalActions(state, seat)`: what that seat may do now. That's a bid from 0 to 11 when it's their turn to bid, a trump suit if they won the bidding, or a card from their hand when it's their turn to play (only cards of the suit led, if they have any).
+- `apply(state, seat, action)`: the state after that move, or an error saying why it isn't allowed (not your turn, a card you don't hold, not following suit).
+- `view(state, seat)`: what that seat may see, as described in "What each player sees".
+
+**State.** A game state holds:
+- the players, in seat order;
+- the scores;
+- the current hand: the dealer, each player's cards, the bids in order, the trump suit, the tricks played and who won each, and the trick in progress;
+- the phase: bidding, choosing trump, playing, hand over, or game over.
+
+**Seats and directions.** Seats are numbered in playing order, so "to the left" is the next seat and "to the right" is the previous one:
+- Bidding starts at the seat after the dealer.
+- The first trick is led by the seat *before* the highest bidder.
+- Play goes to the next seat.
+- The deal passes to the next seat after each hand.
+
+**Cards.** Each card has a suit, a rank and a copy number (1 or 2, since two decks are used for 4 to 6 players). That way two identical cards can still be told apart. The cards for each number of players follow the table in RULES.md: keep the highest ranks needed to deal 11 each, and set the rest aside unseen.
+
+**Winning a trick.** The highest trump wins, or else the highest card of the suit led. Rank order is J, A, K, Q, 10, 9, 8, 7, 6, 5. Between two identical cards, the one played first wins.
+
+**Scoring and the end.** After the 11th trick, each player scores by the table in RULES.md. If anyone has 15 or more, the game is over. If several do, the highest score wins, then the higher bid in that hand, then whoever bid that number first.
+
+**Randomness.** Shuffling uses a random number generator that can be given a seed. Real games use an unpredictable seed. Tests use fixed seeds, so the same deal comes out every time and a reported problem can be replayed.
+
+## Computer players
+
+A computer player is a function that is given only `view(state, seat)`, never the full state, so it can't see other players' cards. It returns one of the legal actions. The first version uses simple, explainable rules of thumb:
+- **Bidding:** count the likely tricks in its hand. Jacks and Aces are strong, and so are long suits that could become trump. Bid about that many.
+- **Trump:** if it wins the bidding, choose the suit where it holds the most cards and the highest ones.
+- **Play:**
+  - While it still needs tricks to make its bid, win the trick as cheaply as possible, or throw away its lowest card when it can't win.
+  - Once its bid is made (or when it bid 0), avoid winning.
+
+Stronger or weaker computer players (difficulty levels) can be added later without changing the engine.
+
+## What each player sees
+
+The server sends each player a view of the game made for them:
+- their own cards;
+- how many cards each other player holds;
+- all bids so far, the trump suit, the cards played in the current trick, the tricks each player has won, and the scores.
+
+A view never includes other players' cards or the cards set aside, so they aren't in anything a player's device receives. The cards each player played earlier in a hand are part of the tricks everyone saw, so they are included.
+
+## Online play
+
+**Rooms.** A player creates a room and gets a short code (for example `WX7K`) and a link containing it. Others join with the link, or by typing the code. The player who created the room is its host. Before the game starts, the host can add or remove computer players and start once there are 3 to 6 seats. Rooms have a visibility setting that is always "invite only" for now; a public list of open games can use it later.
+
+**Connection.** The web app talks to the server over a WebSocket, a connection that stays open so moves show up at once:
+- The app sends moves (`bid`, `chooseTrump`, `play`) and room actions (`join`, `addComputerPlayer`, `start`).
+- The server checks each move with the engine and sends every player their new view.
+
+**Coming back.** Joining a room gives the device a secret seat key, which it keeps. If the connection drops (the phone sleeps, the browser reloads), the app reconnects with that key and gets its seat and current view back.
+
+The server knows a player is away when their connection is gone:
+- **Browser or tab closed, or the page reloaded:** the connection closes, and the server knows at once.
+- **Phone locked, or another app opened:** mobile browsers usually pause the page and drop the connection within seconds.
+- **Network lost:** a connection can also go silent without closing. The server checks in with each browser every 15 seconds, and one that doesn't answer within 30 seconds counts as gone.
+
+The other players see that the seat is away, and when it's back.
+
+**Turn timer.** Each turn (a bid, choosing trump, or playing a card) has a 1-minute clock, whether the player is connected or not.
+- Everyone sees the time left for the player whose turn it is.
+- When the minute runs out, a computer player makes that move for them, and the table shows it was played for them.
+- The player keeps their seat and plays their next turn themselves. A player who is away while their turn comes round again is moved for at once rather than after another minute, so one absent player doesn't slow every trick; this stops as soon as they reconnect.
+
+**Pause.** The host (the player who created the room) can pause the game at any time, for example while someone takes a call:
+- While paused, the clocks stop and no turn runs out.
+- Players can still make moves while paused, if they want.
+- When the host resumes, every clock starts again from the full minute.
+- Everyone sees that the game is paused.
+
+**Reactions.** Players can send an emoji reaction at any time. It shows next to their seat for everyone, for a few seconds. Only these can be sent:
+- 👻 ghost
+- 🤯 head exploding
+- 😂 laughing
+- 😮 surprised
+- 😬 grimacing
+- 👏 clapping
+- 🎉 party
+- 🙈 see-no-evil monkey
+
+The app sends only which one of these it is, never text, so there's nothing to moderate. Each player can send one reaction every 2 seconds. The set can be changed in one place in the code.
+
+**Where the server runs.**
+- **First:** on the owner's Mac. The server also serves the web app, so anyone on the same Wi-Fi opens an address like `http://192.168.1.20:3000`. The Mac must stay awake while games are played, and macOS asks once to allow incoming connections.
+- **Later:** on a hosting service with a free plan, which gives a secure address that works from anywhere.
+
+Rooms and games are kept in the server's memory. A game in progress is lost if the server restarts, which is acceptable for the first versions.
+
+**Fair play.** The server only accepts legal moves, made by the seat whose turn it is, from the device holding that seat's key. Names are limited in length and to printable characters, and are shown as text. Each connection can send only a limited number of messages per second.
+
+## Screens
+
+1. **Home:** your name, Create Game, and Join Game (enter a code).
+2. **Room:** the seats, the code and a Share Link button, and for the host, Add Computer Player and Start.
+3. **Table:**
+   - your cards along the bottom;
+   - the other players around the table, each with their bid, tricks won and score;
+   - the trick in the middle and the trump suit;
+   - controls for bidding (0 to 11) and choosing trump when it's your turn;
+   - the time left for the current turn;
+   - the reaction emoji;
+   - for the host, Pause and Resume.
+
+   Cards you can't play are dimmed. Seats that are away, and moves a computer made for a player, are marked.
+4. **End of hand:** each player's bid, tricks and points, and the new scores.
+5. **Game over:** the winner, the final scores, and Play Again (a new game with the same players).
+
+The layout works on a phone held upright and on a computer screen.
+
+## Phases
+
+1. **Rules engine and computer players, on one device.** A browser game against computer players, with no server: the engine and computer players run in the browser. This lets the owner check how the rules feel early on. Before starting, Node.js has to be installed on the Mac (with Homebrew, or the installer from nodejs.org).
+2. **Online on the owner's Wi-Fi.** The game server, rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn timer and pause, and reactions.
+3. **Online anywhere, and polish.** A hosting service, a secure address, installing to the home screen, phone layouts, and simple sounds and animations.
+4. **App stores.** The same app packaged for iPhone and Android with Capacitor and submitted, following the App Store steps noted for Penguin. A public list of open games could come in this phase or later.
+
+The screens talk to the game through one interface with two versions: a local one (phase 1, engine in the browser) and an online one (phase 2 on). So moving online doesn't change the screens.
+
+## Testing
+
+- **Rules engine (unit tests with Vitest).** These cover:
+  - the cards for 3 to 6 players;
+  - bidding order and ties;
+  - the trump choice;
+  - the first lead going to the seat before the bidder;
+  - following suit;
+  - who wins a trick, including trumps and identical cards;
+  - scoring, including bids of 0;
+  - the end of the game with all its tie-breaks;
+  - the deal passing to the left;
+  - moves out of turn being refused.
+- **Simulated games.** Thousands of complete games between computer players, with seeds, for every number of players. Each must finish without errors, with every card dealt once and the scores matching the bids and tricks.
+- **What each player sees.** Tests check that a view never contains another player's cards or the cards set aside.
+- **Server tests.** Simulated players join rooms, play whole games, disconnect and come back. With a controllable clock, tests check:
+  - a turn running out and a computer moving for the player;
+  - an away player being moved for at once on later turns, until they reconnect;
+  - a silent connection counting as gone;
+  - pause stopping the clocks, and resume restarting them from the full minute;
+  - only the host being able to pause;
+  - only the listed reactions being accepted, and no more than one every 2 seconds.
+- **Screens (end-to-end tests with Playwright, from phase 2).** A browser plays through a game.
+
+## Questions for later
+
+- Watching a game without playing?
