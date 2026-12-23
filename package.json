@@ -6,11 +6,17 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "npm run dev -w @weirdy/web",
+    "dev:wifi": "npm run dev:wifi -w @weirdy/web",
+    "build": "npm run build -w @weirdy/web",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "check:all": "npm run check && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
