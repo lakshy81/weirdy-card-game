@@ -167,6 +167,24 @@ describe("the game server", () => {
     expect(await sneaky.text()).not.toContain('"workspaces"');
   });
 
+  it("serves what phones need to install the game", async () => {
+    const base = `http://127.0.0.1:${server.port}`;
+    const manifest = await fetch(`${base}/manifest.webmanifest`);
+    expect(manifest.headers.get("content-type")).toBe("application/manifest+json");
+    const app = (await manifest.json()) as { name: string; display: string; icons: { src: string }[] };
+    expect(app).toMatchObject({ name: "Weirdy", display: "standalone" });
+    for (const path of [...app.icons.map((i) => i.src), "/apple-touch-icon.png", "/icon.svg", "/offline.html"]) {
+      const file = await fetch(`${base}${path}`);
+      expect(file.status, path).toBe(200);
+    }
+    expect((await fetch(`${base}/icon-192.png`)).headers.get("content-type")).toBe("image/png");
+    const worker = await fetch(`${base}/sw.js`);
+    expect(worker.headers.get("content-type")).toContain("text/javascript");
+    // Never kept stale, so a new version of the game is picked up at once.
+    expect(worker.headers.get("cache-control")).toBe("no-cache");
+    expect(await (await fetch(`${base}/`)).text()).toContain('rel="manifest"');
+  });
+
   it("answers the host's health check", async () => {
     const health = await fetch(`http://127.0.0.1:${server.port}/health`);
     expect(health.status).toBe(200);

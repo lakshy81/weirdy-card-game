@@ -1,0 +1,17 @@
+{
+  "name": "Weirdy",
+  "short_name": "Weirdy",
+  "description": "A trick-taking card game for 3 to 6 players. Bid what you'll take, then take it.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#154629",
+  "theme_color": "#1d5e36",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

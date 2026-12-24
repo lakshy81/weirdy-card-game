@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@weirdy/engine";
 import { CODE_LENGTH, NAME_MAX_LENGTH, cleanCode } from "@weirdy/protocol";
+import { useInstallOption } from "../game/device";
 import { HowToPlay } from "./Rules";
 
 const NAME_KEY = "weirdy.name";
@@ -137,6 +138,29 @@ export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = n
         </form>
       </section>
       <HowToPlay players={players} />
+      <InstallHint />
     </main>
+  );
+}
+
+/** How to put the game on the home screen, on devices that can and where it isn't already. */
+function InstallHint() {
+  const option = useInstallOption();
+  if (!option) return null;
+  return (
+    <section className="install" aria-label="Install">
+      {option.kind === "button" ? (
+        <>
+          <p>Put Weirdy on your home screen, to open it like an app.</p>
+          <button type="button" className="secondary" onClick={option.install}>
+            Install Weirdy
+          </button>
+        </>
+      ) : (
+        <p>
+          To open Weirdy like an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+        </p>
+      )}
+    </section>
   );
 }

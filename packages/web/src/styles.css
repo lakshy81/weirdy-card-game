@@ -1111,3 +1111,27 @@ input:focus-visible {
     min-height: calc(var(--card-h) + 22px);
   }
 }
+
+/* The install hint at the bottom of the start screen. */
+.install {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.install p {
+  margin: 0;
+}
+
+.install strong {
+  color: var(--ink);
+}
+
+/* Installed on an iPhone, the page goes under the status bar: the start screen keeps clear of it. */
+.home {
+  padding-top: max(32px, calc(env(safe-area-inset-top) + 16px));
+}
