@@ -1,0 +1,23 @@
+# The game on Render (https://render.com/docs/blueprint-spec): a free web service that builds the
+# web app and runs the game server. Create it in Render with New > Blueprint, choosing this repo.
+services:
+  - type: web
+    name: weirdy
+    runtime: node
+    plan: free
+    # Where the server runs. It can't be changed later (it would need a new service).
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npm run serve
+    healthCheckPath: /health
+    # Each change merged into main is put live. That restarts the server, which ends games in
+    # progress.
+    autoDeployTrigger: commit
+    envVars:
+      # Read each player's address from the header Render's proxy adds (see limits.ts).
+      - key: WEIRDY_TRUST_PROXY
+        value: "1"
+      # For the first deploy only: logs each connection's address headers, to check which one
+      # holds the player's real address. Remove once checked: the log then holds players' addresses.
+      - key: WEIRDY_LOG_ADDRESSES
+        value: "1"

@@ -119,7 +119,14 @@ The app sends only which one of these it is, never text, so there's nothing to m
 
 **Where the server runs.**
 - **First:** on the owner's Mac. The server also serves the web app, so anyone on the same Wi-Fi opens an address like `http://192.168.1.20:3000`. The Mac must stay awake while games are played, and macOS asks once to allow incoming connections.
-- **Later:** on a hosting service with a free plan, which gives a secure address that works from anywhere.
+- **Then:** on Render's free plan, with a secure (https) address that works from anywhere (chosen 2026-12-24 over Fly.io, which needs a credit card, and Cloudflare, which would need the server rewritten). `render.yaml` describes the service, so it is created in Render with New > Blueprint. Render builds with `npm ci && npm run build` and starts `npm run serve` (the server with `--public`, on the port Render gives in `PORT`), using the Node version in `.node-version`. Each change merged into main is put live, which restarts the server.
+
+**Render's free plan.**
+- The server sleeps after 15 minutes with no incoming traffic, and the next visitor waits about a minute for it to wake. Moves count as traffic, and every open game page also sends a ping every 4 minutes, so a paused game or a waiting room doesn't let it sleep and lose the game.
+- 750 free hours a month: enough for one service awake all month.
+- Render may restart a free service at any time, which ends games in progress.
+- The server answers Render's health checks at `/health`.
+- Render doesn't document how it passes on each device's address. The first deploy runs with `WEIRDY_LOG_ADDRESSES=1`, which logs the address headers of each connection; after checking them from two devices on different networks, the server is set to read the right one and the logging is turned off.
 
 Rooms and games are kept in the server's memory. A game in progress is lost if the server restarts, which is acceptable for the first versions.
 
@@ -210,7 +217,7 @@ The screens talk to the game through one interface with two versions: a local on
   - only the listed reactions being accepted, and no more than one every 2 seconds.
 - **The local game (unit tests).** Computer players move on their own, after their 2 seconds, and never for the person; pause holds them and resume gives them their full time again; a finished trick is shown before the next leader moves, after the last trick too, held while paused, and ended at once when the person leads; illegal moves are refused with a reason, a whole game plays through, and closing a game stops its computer players.
 - **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, that a trick you won is cleared from the table, and that the name and number of players are remembered.
-- **The table module, messages and server (unit tests).** The shared table's timing, the turn clock and moving for a player, away players, pause, and readiness for the next hand; that every kind of message is checked and anything else refused; and the server's rooms, joining, coming back with a seat key, host-only actions, reaction limits, idle rooms, the origin check, the message rate limit, the limits per address (rooms at once, new rooms a minute, connections, reading the address behind a hosting service, IPv6 blocks), removing abandoned games, the check-in with each browser, and a whole game over real WebSockets.
+- **The table module, messages and server (unit tests).** The shared table's timing, the turn clock and moving for a player, away players, pause, and readiness for the next hand; that every kind of message is checked and anything else refused; and the server's rooms, joining, coming back with a seat key, host-only actions, reaction limits, idle rooms, the origin check, the message rate limit, the limits per address (rooms at once, new rooms a minute, connections, reading the address behind a hosting service, IPv6 blocks), removing abandoned games, the check-in with each browser, the health check, pings, and a whole game over real WebSockets.
 - **Online play (end-to-end tests).** Separate browsers, each like its own phone, join one game: with a code and with a shared link, a code that doesn't exist, the host adding a computer player and starting, reactions shown to everyone, the host's pause stopping everyone's game, a computer player moving when a turn runs out, a reloaded page getting its seat back, and a player who leaves shown as away.
 
 ## Working on it
@@ -221,6 +228,7 @@ Node.js (version 22 or later) is needed. In the repository folder:
 - `npm run dev` to run the game server at http://localhost:3000 on this Mac, reloading as the code changes;
 - `npm run dev:wifi` to also open it to phones and computers on the same Wi-Fi, at the address it prints;
 - `npm start` to build the web app and serve it on the Wi-Fi, without the development tools;
+- `npm run serve` to serve the built web app on a hosting service (`--public`: no Wi-Fi addresses listed, the port from `PORT`);
 - `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests (they start their own server on port 3100), or `npm run check:all` for everything.
 
 Two options in the address help with testing a practice game: `?seed=123` deals the same game again, and `?fast` makes computer players move at once (and clears finished tricks after 0.3 seconds), for example http://localhost:3000/?seed=123&fast. Starting the server with `WEIRDY_FAST=1` makes online games quick too: computer players move at once and a turn lasts 3 seconds.

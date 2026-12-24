@@ -28,6 +28,11 @@ export interface ServerOptions {
    * behind such a service: otherwise anyone could send the header with any address.
    */
   trustProxy?: boolean;
+  /**
+   * Log the address headers of each new connection, to find out how a hosting service passes on
+   * devices' addresses. Only for checking a new host: the log then holds players' addresses.
+   */
+  logAddresses?: boolean;
 }
 
 /** A device may send this many messages a second, with short bursts of up to twice that. */
@@ -63,6 +68,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       return;
     }
     const address = clientAddress(request, options.trustProxy ?? false);
+    if (options.logAddresses) {
+      const h = request.headers;
+      console.log(
+        `connection: counted as ${address}; socket ${request.socket.remoteAddress}; x-forwarded-for ${h["x-forwarded-for"]}; ` +
+          `x-real-ip ${h["x-real-ip"]}; true-client-ip ${h["true-client-ip"]}; cf-connecting-ip ${h["cf-connecting-ip"]}`,
+      );
+    }
     sockets.handleUpgrade(request, socket, head, (ws) => {
       const open = connectionsFrom.get(address) ?? 0;
       if (limits && open >= limits.connections) {
@@ -148,6 +160,8 @@ function connect(ws: WebSocket, rooms: Rooms, address: string, limits: AddressLi
       connection.send({ t: "error", message: "That message wasn't understood." });
       return;
     }
+    // A ping only keeps the host awake: receiving it is all it's for.
+    if (message.t === "ping") return;
 
     if (room) {
       room.handle(connection, message);
@@ -219,6 +233,11 @@ function builtPages() {
     throw new Error("The web app hasn't been built. Run `npm run build` first.");
   }
   return (request: IncomingMessage, response: ServerResponse) => {
+    // For the host's health checks: the server is up.
+    if (request.url === "/health") {
+      response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end("ok");
+      return;
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       response.writeHead(405).end();
       return;
