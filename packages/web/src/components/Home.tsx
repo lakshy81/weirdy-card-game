@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@weirdy/engine";
+import { CODE_LENGTH, NAME_MAX_LENGTH, cleanCode } from "@weirdy/protocol";
 import { HowToPlay } from "./Rules";
 
 const NAME_KEY = "weirdy.name";
@@ -26,20 +27,33 @@ function remember(key: string, value: string): void {
   }
 }
 
-export function Home({ onStart }: { onStart: (setup: GameSetup) => void }) {
+interface Props {
+  onPractice: (setup: GameSetup) => void;
+  onCreate: (name: string) => void;
+  onJoin: (name: string, code: string) => void;
+  /** A room code from a shared link. */
+  initialCode?: string;
+  /** Why the last online game ended, if it did. */
+  error?: string | null;
+}
+
+export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = null }: Props) {
   const [name, setName] = useState(() => remembered(NAME_KEY) ?? "");
+  const [code, setCode] = useState(initialCode);
   const [players, setPlayers] = useState(() => {
     const saved = Number(remembered(PLAYERS_KEY));
     return saved >= MIN_PLAYERS && saved <= MAX_PLAYERS ? saved : 4;
   });
   const trimmed = name.trim();
+  const validCode = cleanCode(code);
 
-  function start(event: FormEvent) {
-    event.preventDefault();
-    if (!trimmed) return;
-    remember(NAME_KEY, trimmed);
-    remember(PLAYERS_KEY, String(players));
-    onStart({ name: trimmed, players });
+  function withName(then: (name: string) => void) {
+    return (event?: FormEvent) => {
+      event?.preventDefault();
+      if (!trimmed) return;
+      remember(NAME_KEY, trimmed);
+      then(trimmed);
+    };
   }
 
   const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
@@ -48,40 +62,81 @@ export function Home({ onStart }: { onStart: (setup: GameSetup) => void }) {
     <main className="home">
       <h1>Weirdy</h1>
       <p className="tagline">A trick-taking card game. Bid what you'll take, then take it.</p>
-      <form onSubmit={start} className="panel">
-        <label>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="panel">
+        <label className="field">
           Your name
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={20}
+            maxLength={NAME_MAX_LENGTH}
             autoComplete="nickname"
             placeholder="Name"
           />
         </label>
-        <fieldset>
-          <legend>Players</legend>
-          <div className="choices">
-            {counts.map((count) => (
-              <button
-                key={count}
-                type="button"
-                className={count === players ? "choice selected" : "choice"}
-                aria-pressed={count === players}
-                onClick={() => setPlayers(count)}
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-          <p className="hint">You and {players - 1} computer players.</p>
-        </fieldset>
-        <button type="submit" className="primary" disabled={!trimmed}>
-          Start game
-        </button>
-      </form>
+      </div>
+
+      <section className="panel" aria-labelledby="friends">
+        <h2 id="friends">Play with friends</h2>
+        {!initialCode && (
+          <button type="button" className="primary wide" disabled={!trimmed} onClick={() => withName(onCreate)()}>
+            Create a game
+          </button>
+        )}
+        <form className="join" onSubmit={withName((n) => validCode && onJoin(n, validCode))}>
+          <label className="field">
+            {initialCode ? "Game code" : "Or join with a code"}
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={CODE_LENGTH + 2}
+              autoCapitalize="characters"
+              autoComplete="off"
+              placeholder="ABCD"
+              className="code-input"
+            />
+          </label>
+          <button type="submit" className={initialCode ? "primary" : "secondary"} disabled={!trimmed || !validCode}>
+            Join game
+          </button>
+        </form>
+      </section>
+
+      <section className="panel" aria-labelledby="practice">
+        <h2 id="practice">Practice</h2>
+        <form
+          onSubmit={withName((n) => {
+            remember(PLAYERS_KEY, String(players));
+            onPractice({ name: n, players });
+          })}
+        >
+          <fieldset>
+            <legend>Players</legend>
+            <div className="choices">
+              {counts.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  className={count === players ? "choice selected" : "choice"}
+                  aria-pressed={count === players}
+                  onClick={() => setPlayers(count)}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+            <p className="hint">You and {players - 1} computer players, on this device.</p>
+          </fieldset>
+          <button type="submit" className="secondary wide" disabled={!trimmed}>
+            Start practice
+          </button>
+        </form>
+      </section>
       <HowToPlay players={players} />
     </main>
   );
 }
-

@@ -1,0 +1,17 @@
+{
+  "name": "@weirdy/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@weirdy/bots": "0.1.0",
+    "@weirdy/engine": "0.1.0",
+    "@weirdy/protocol": "0.1.0",
+    "@weirdy/table": "0.1.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2"
+  }
+}

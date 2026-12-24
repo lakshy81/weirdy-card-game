@@ -1,39 +1,80 @@
 import { useEffect, useState } from "react";
 import { type PlayerView, type Suit, type Trick, MAX_BID, SUITS, cardId } from "@weirdy/engine";
-import type { GameClient, Seat } from "../game/client";
+import { REACTIONS, REACTION_NAMES, type Reaction } from "@weirdy/protocol";
+import type { ClientStatus, GameClient, Seat } from "../game/client";
 import { CardFace, SUIT_NAME, SUIT_SYMBOL } from "./CardFace";
 import { RulesDialog } from "./Rules";
 
 /** How long a finished trick stays on the table, if no one leads the next one sooner. */
 export const TRICK_CLEAR_DELAY = 5000;
+/** How long a reaction shows next to a player. */
+const REACTION_SHOW_TIME = 3000;
+/** The shortest time between your reactions (the server allows no more). */
+const REACTION_INTERVAL = 2000;
 
 interface Props {
   client: GameClient;
   onPlayAgain: () => void;
   onQuit: () => void;
+  /** "Quit" for a practice game, "Leave" online. */
+  quitLabel?: string;
+  /** A line shown at the top, for example "Reconnecting…". */
+  notice?: string | null;
   /** Milliseconds; TRICK_CLEAR_DELAY unless testing. */
   trickClearDelay?: number;
 }
 
-export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLEAR_DELAY }: Props) {
+/** The time now, updated a few times a second while `active`, for countdowns. */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+}
+
+const secondsLeft = (at: number, now: number) => Math.max(0, Math.ceil((at - now) / 1000));
+
+export function Table(props: Props) {
+  const { client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLEAR_DELAY } = props;
   const [view, setView] = useState(() => client.current());
-  const [paused, setPaused] = useState(() => client.isPaused());
-  const [showingTrick, setShowingTrick] = useState(() => client.isShowingTrick());
-  // The Rules window pauses the game while it's open, unless it was already paused.
+  const [status, setStatus] = useState<ClientStatus>(() => client.status());
+  // In a practice game, the Rules window pauses the game while it's open, unless it was already paused.
   const [rules, setRules] = useState<{ pausedIt: boolean } | null>(null);
   useEffect(() => {
-    setView(client.current());
-    setPaused(client.isPaused());
-    setShowingTrick(client.isShowingTrick());
-    return client.subscribe((next) => {
-      setView(next);
-      setPaused(client.isPaused());
-      setShowingTrick(client.isShowingTrick());
+    const refresh = () => {
+      setView(client.current());
+      setStatus(client.status());
+    };
+    refresh();
+    return client.subscribe(refresh);
+  }, [client]);
+
+  // Reactions show next to the player who sent them for a few seconds.
+  const [reactions, setReactions] = useState<Record<number, { reaction: Reaction; id: number }>>({});
+  useEffect(() => {
+    let next = 0;
+    return client.onReaction((seat, reaction) => {
+      const id = ++next;
+      setReactions((shown) => ({ ...shown, [seat]: { reaction, id } }));
+      setTimeout(() => {
+        setReactions((shown) => {
+          if (shown[seat]?.id !== id) return shown;
+          const { [seat]: _gone, ...rest } = shown;
+          return rest;
+        });
+      }, REACTION_SHOW_TIME);
     });
   }, [client]);
 
+  const now = useNow(status.turnEndsAt !== null || status.nextHandAt !== null);
+  const { paused, showingTrick } = status;
   const seats = client.seats;
   const me = client.mySeat;
+
   // A finished trick is cleared from the table after a while, so when it's your lead after
   // winning it, the empty table shows it's time to play.
   const lastTrick = `${view.handNumber}-${view.tricks.length}`;
@@ -49,6 +90,19 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
   const highlighted = showingTrick ? null : view.turn;
   const others = Array.from({ length: view.playerCount - 1 }, (_, i) => (me + 1 + i) % view.playerCount);
   const playable = new Set(view.legalActions.flatMap((a) => (a.type === "play" ? [a.card] : [])));
+  const box = (seat: number) => (
+    <PlayerBox
+      key={seat}
+      seat={seat}
+      me={me}
+      seats={seats}
+      view={view}
+      status={status}
+      now={now}
+      highlighted={highlighted}
+      reaction={reactions[seat]?.reaction ?? null}
+    />
+  );
 
   return (
     <main className="table">
@@ -69,26 +123,32 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
             type="button"
             className="link"
             onClick={() => {
-              setRules({ pausedIt: !client.isPaused() });
-              client.pause();
+              const pauses = !client.online && !paused;
+              setRules({ pausedIt: pauses });
+              if (pauses) client.pause();
             }}
           >
             Rules
           </button>
-          <button type="button" className="link" onClick={() => client.pause()} disabled={paused}>
-            Pause
-          </button>
+          {client.canPause && (
+            <button type="button" className="link" onClick={() => client.pause()} disabled={paused}>
+              Pause
+            </button>
+          )}
           <button type="button" className="link" onClick={onQuit}>
-            Quit
+            {props.quitLabel ?? "Quit"}
           </button>
         </span>
       </header>
+      {props.notice && (
+        <p className="notice" role="alert">
+          {props.notice}
+        </p>
+      )}
 
       {/* Play goes left, which is clockwise: from you to the left side, across the top, to the right. */}
       <section className="opponents" aria-label="Other players">
-        {others.map((seat) => (
-          <PlayerBox key={seat} seat={seat} seats={seats} view={view} highlighted={highlighted} />
-        ))}
+        {others.map(box)}
       </section>
 
       <section className="center" aria-label="Table">
@@ -107,7 +167,8 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
       </section>
 
       <section className="mine" aria-label="You">
-        <PlayerBox seat={me} seats={seats} view={view} highlighted={highlighted} />
+        {box(me)}
+        {client.online && <ReactionBar onReact={(r) => client.react(r)} />}
         {myTurn && view.phase === "bidding" && <BidPanel onBid={(bid) => client.send({ type: "bid", bid })} />}
         {myTurn && view.phase === "trump" && (
           <TrumpPanel onChoose={(suit) => client.send({ type: "chooseTrump", suit })} />
@@ -144,11 +205,19 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
         <div className="overlay" role="dialog" aria-label="Paused">
           <div className="panel result">
             <h2>Paused</h2>
-            <p className="hint">The computer players are waiting for you.</p>
+            <p className="hint">
+              {client.canPause
+                ? client.online
+                  ? "Everyone's clocks have stopped."
+                  : "The computer players are waiting for you."
+                : "The player who created the game has paused it."}
+            </p>
             <div className="buttons">
-              <button type="button" className="primary" onClick={() => client.resume()} autoFocus>
-                Resume
-              </button>
+              {client.canPause && (
+                <button type="button" className="primary" onClick={() => client.resume()} autoFocus>
+                  Resume
+                </button>
+              )}
               <button type="button" onClick={() => setRules({ pausedIt: false })}>
                 Rules
               </button>
@@ -156,9 +225,24 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
           </div>
         </div>
       )}
-      {!paused && !showingTrick && view.phase === "handOver" && <HandOver view={view} seats={seats} onNext={() => client.nextHand()} />}
+      {!paused && !showingTrick && view.phase === "handOver" && (
+        <HandOver
+          view={view}
+          seats={seats}
+          ready={status.ready.includes(me)}
+          startsIn={status.nextHandAt === null ? null : secondsLeft(status.nextHandAt, now)}
+          onNext={() => client.nextHand()}
+        />
+      )}
       {!showingTrick && view.phase === "gameOver" && (
-        <GameOver view={view} seats={seats} me={me} onPlayAgain={onPlayAgain} onQuit={onQuit} />
+        <GameOver
+          view={view}
+          seats={seats}
+          me={me}
+          canPlayAgain={client.canPlayAgain}
+          onPlayAgain={onPlayAgain}
+          onQuit={onQuit}
+        />
       )}
     </main>
   );
@@ -166,15 +250,30 @@ export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLE
 
 const nameOf = (seats: readonly Seat[], seat: number, me: number) => (seat === me ? "You" : (seats[seat]?.name ?? "?"));
 
-function PlayerBox(props: { seat: number; seats: readonly Seat[]; view: PlayerView; highlighted: number | null }) {
-  const { seat, seats, view } = props;
+function PlayerBox(props: {
+  seat: number;
+  me: number;
+  seats: readonly Seat[];
+  view: PlayerView;
+  status: ClientStatus;
+  now: number;
+  highlighted: number | null;
+  reaction: Reaction | null;
+}) {
+  const { seat, seats, view, status } = props;
   const isTurn = props.highlighted === seat;
   const bid = view.bids.find((b) => b.seat === seat)?.bid;
   const info = seats[seat];
-  const classes = ["player", isTurn ? "turn" : ""].filter(Boolean).join(" ");
+  const away = status.away.includes(seat);
+  const clock = isTurn && status.turnEndsAt !== null && !status.paused ? secondsLeft(status.turnEndsAt, props.now) : null;
+  const classes = ["player", isTurn ? "turn" : "", away ? "away" : ""].filter(Boolean).join(" ");
   return (
-    <div className={classes} aria-current={isTurn ? "true" : undefined}>
+    <div className={classes} aria-current={isTurn ? "true" : undefined} data-seat={seat}>
       <div className="name">
+        {/* Seats are numbered for the whole game, in playing order, so the order is clear. */}
+        <span className="seat-number" aria-label={`Seat ${seat + 1}`}>
+          {seat + 1}
+        </span>
         {info?.name}
         {info?.computer && (
           <span className="tag" title="Computer player">
@@ -192,12 +291,51 @@ function PlayerBox(props: { seat: number; seats: readonly Seat[]; view: PlayerVi
             ★
           </span>
         )}
+        {away && <span className="badge away-badge">away</span>}
+        {clock !== null && (
+          <span className={clock <= 10 ? "clock low" : "clock"} aria-label={`${clock} seconds left`}>
+            {Math.floor(clock / 60)}:{String(clock % 60).padStart(2, "0")}
+          </span>
+        )}
       </div>
       <div className="numbers">
         <span>Bid {bid ?? "–"}</span>
         <span>Won {view.phase === "bidding" ? "–" : (view.tricksWon[seat] ?? 0)}</span>
         <span>Score {view.scores[seat]}</span>
       </div>
+      {status.playedFor.includes(seat) && (
+        <div className="played-for">🤖 Played for {seat === props.me ? "you" : "them"}: time ran out</div>
+      )}
+      {props.reaction && (
+        <span className="reaction" role="img" aria-label={`${info?.name} reacted ${props.reaction}`}>
+          {REACTIONS[props.reaction]}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The emoji you can react with. */
+function ReactionBar({ onReact }: { onReact: (reaction: Reaction) => void }) {
+  const [waiting, setWaiting] = useState(false);
+  return (
+    <div className="reactions" role="group" aria-label="React">
+      {REACTION_NAMES.map((name) => (
+        <button
+          key={name}
+          type="button"
+          className="reaction-button"
+          disabled={waiting}
+          aria-label={`React ${name}`}
+          onClick={() => {
+            onReact(name);
+            setWaiting(true);
+            setTimeout(() => setWaiting(false), REACTION_INTERVAL);
+          }}
+        >
+          {REACTIONS[name]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -206,11 +344,13 @@ function PlayerBox(props: { seat: number; seats: readonly Seat[]; view: PlayerVi
 function TrickArea({ view, seats, showFinished }: { view: PlayerView; seats: readonly Seat[]; showFinished: boolean }) {
   const playing = view.currentTrick && view.currentTrick.plays.length > 0 ? view.currentTrick : null;
   const trick: Trick | null = playing ?? (showFinished ? (view.tricks.at(-1) ?? null) : null);
+  // With 5 or 6 players, a phone shows the trick in two rows of 3 (see styles.css).
+  const classes = view.playerCount >= 5 ? "trick two-rows" : "trick";
   if (!trick || view.phase === "bidding" || view.phase === "trump") {
-    return <div className="trick empty" />;
+    return <div className={`${classes} empty`} />;
   }
   return (
-    <div className="trick">
+    <div className={classes}>
       {trick.plays.map((play) => (
         <figure key={cardId(play.card)} className={trick.winner === play.seat ? "played winner" : "played"}>
           <CardFace card={play.card} trump={play.card.suit === view.trump} raised={trick.winner === play.seat} />
@@ -292,15 +432,27 @@ function TrumpPanel({ onChoose }: { onChoose: (suit: Suit) => void }) {
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
-function HandOver({ view, seats, onNext }: { view: PlayerView; seats: readonly Seat[]; onNext: () => void }) {
+function HandOver(props: {
+  view: PlayerView;
+  seats: readonly Seat[];
+  ready: boolean;
+  /** Seconds until the next hand starts on its own, or null. */
+  startsIn: number | null;
+  onNext: () => void;
+}) {
   return (
     <div className="overlay" role="dialog" aria-label="End of hand">
       <div className="panel result">
-        <h2>End of hand {view.handNumber}</h2>
-        <ResultTable view={view} seats={seats} />
-        <button type="button" className="primary" onClick={onNext} autoFocus>
-          Next hand
-        </button>
+        <h2>End of hand {props.view.handNumber}</h2>
+        <ResultTable view={props.view} seats={props.seats} />
+        {props.ready ? (
+          <p className="hint">Waiting for the others…</p>
+        ) : (
+          <button type="button" className="primary" onClick={props.onNext} autoFocus>
+            Next hand
+          </button>
+        )}
+        {props.startsIn !== null && <p className="hint">The next hand starts in {props.startsIn} s.</p>}
       </div>
     </div>
   );
@@ -310,6 +462,7 @@ function GameOver(props: {
   view: PlayerView;
   seats: readonly Seat[];
   me: number;
+  canPlayAgain: boolean;
   onPlayAgain: () => void;
   onQuit: () => void;
 }) {
@@ -320,10 +473,13 @@ function GameOver(props: {
       <div className="panel result">
         <h2>{winner === me ? "You win! 🎉" : `${seats[winner]?.name} wins`}</h2>
         <ResultTable view={view} seats={seats} />
+        {!props.canPlayAgain && <p className="hint">The player who created the game can start another.</p>}
         <div className="buttons">
-          <button type="button" className="primary" onClick={props.onPlayAgain} autoFocus>
-            Play again
-          </button>
+          {props.canPlayAgain && (
+            <button type="button" className="primary" onClick={props.onPlayAgain} autoFocus>
+              Play again
+            </button>
+          )}
           <button type="button" onClick={props.onQuit}>
             Back to start
           </button>

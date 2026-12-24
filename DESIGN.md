@@ -127,11 +127,11 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
 
 ## Screens
 
-1. **Home:** your name, Create Game, and Join Game (enter a code). In phase 1 it has your name, the number of players (3 to 6; the other seats are computer players), Start Game, and a short "How to play" for the number of players chosen: a compact grid of this game's facts (players, decks, ranks used, the lowest card, cards used, dealt and set aside, the score to win), then the rules in brief. The name and number of players are remembered on the device.
-2. **Room:** the seats, the code and a Share Link button, and for the host, Add Computer Player and Start.
+1. **Home:** your name; "Play with friends", with Create a Game and Join Game (enter a code); and "Practice", a game on this device against computer players, with the number of players (3 to 6) and Start Practice. Below is a short "How to play" for the number of players chosen: a compact grid of this game's facts (players, decks, ranks used, the lowest card, cards used, dealt and set aside, the score to win), then the rules in brief. The name and number of players are remembered on the device. A shared link opens Home with the code filled in, and Join Game as the main button.
+2. **Room:** the code in large letters, a Share Link button (the phone's share sheet, or copying the link) and the link itself; the seats, marking you and the host; for the host, Add Computer Player, × to remove a computer player or someone who has left, and Start Game (from 3 players); for everyone else, "Waiting for … to start the game", and Leave.
 3. **Table:**
    - your cards along the bottom;
-   - the other players around the table, each with their bid, tricks won and score;
+   - the other players around the table, each with their bid, tricks won and score. Every seat, yours included, has a number fixed for the whole game (seat 1 is the room's first seat; in practice, you). Play goes up in number and from the last back to 1, and the other players are listed starting with the one after you, so the order of play is clear. The room screen numbers the seats the same way;
    - the trick in the middle and, beside it, the trump suit on a gold coin (round, so it isn't taken for a played card);
    - controls for bidding (0 to 11) and choosing trump when it's your turn;
    - the time left for the current turn;
@@ -140,10 +140,10 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
    - a Rules button, which shows the same facts and rules as "How to play" (in a local game it pauses the game while open).
 
    Cards you can't play are dimmed, and only playable cards can be clicked. A line in the middle says what's happening ("Ada is bidding…", "Your lead"). Between tricks, the trick just won stays on the table, with the winning card marked, until the next card is led. Seats that are away, and moves a computer made for a player, are marked.
-4. **End of hand:** each player's bid, tricks and points, and the new scores.
-5. **Game over:** the winner, the final scores, and Play Again (a new game with the same players).
+4. **End of hand:** each player's bid, tricks and points, and the new scores. Online, Next Hand marks you ready, and the next hand starts when everyone is ready, or after 30 seconds (counted down on screen).
+5. **Game over:** the winner, the final scores, and Play Again (a new game with the same players; online, only the host can start it).
 
-The layout works on a phone held upright and on a computer screen. On a phone, the cards in your hand overlap so all 11 fit; the large rank and suit in each card's corner stay visible. On larger screens the same layout is scaled up (text, cards, buttons), with a gap between suits in your hand.
+The layout works on a phone held upright and on a computer screen. On a phone, the cards in your hand overlap so all 11 fit; the large rank and suit in each card's corner stay visible. With 5 or 6 players, a phone shows the trick in two rows of 3, with the trump coin beside both rows. On larger screens the same layout is scaled up (text, cards, buttons), with a gap between suits in your hand.
 
 Cards use a four-colour deck, so every suit looks different: ♠ black, ♥ red, ♦ blue, ♣ green. The rank is in a classic card typeface (Georgia), and Jacks, Queens and Kings have a picture: ♞ (a knight, the old "knave"), ♛ and ♚. Trump cards have a gold border wherever they are. When a trick is finished it is shown for a moment: no one is highlighted and the end of the hand isn't shown yet, while the winning card is lifted, with "wins" under it. Then the winner is highlighted as the next leader. A finished trick is cleared from the table 5 seconds after it ends, if no one has led the next one by then, so when you won it the empty table shows it's your lead. Cards you can't play are greyed. On narrow phones the top bar leaves out the trump suit, which the coin by the trick shows. Headings, the tagline and status lines use balanced wrapping, so a line never ends with one word left alone.
 
@@ -151,13 +151,27 @@ The Rules window has a × to close it, keeps clear of the screen's edges and scr
 
 **Pause.** Pause, at the top, stops the computer players until Resume. When they start again, each takes its full time for its move. In online games only the host can pause (see "Pause" above).
 
-**Phase 1 code.** The screens are in `packages/web/src/components`, and they talk to the game through the `GameClient` interface (`packages/web/src/game/client.ts`). `LocalGame` (`local.ts`) is the version where everything runs in the browser: the person is seat 0, computer players fill the other seats, each computer player takes 2 seconds to move, and a finished trick is shown for 2 seconds (`isShowingTrick` in the interface) before the game goes on, so a computer player leading the next trick starts 4 seconds after it. If it's the person's lead, they can play at once.
+**Code.** The packages are:
+- `engine`: the rules, as pure functions;
+- `bots`: the computer players;
+- `table`: one game's timing, shared by the practice game and the server: computer players' 2 seconds a move, a finished trick shown for 2 seconds before the game goes on, the turn clock, moving for a player whose time runs out, pause, and readiness for the next hand;
+- `protocol`: the messages between the app and the server, and the checks on them (names, codes, the reaction set);
+- `server`: rooms, WebSockets, and serving the web app;
+- `web`: the screens.
+
+The screens (`packages/web/src/components`) talk to a game through the `GameClient` interface (`packages/web/src/game/client.ts`), which has two versions: `LocalGame` (`local.ts`) runs a practice game in the browser, with the person in seat 0 and no turn clock; `OnlineGame` (`online.ts`) shows a game on the server, through an `OnlineConnection` that reconnects after a dropped connection (after 1, 2, 4, then every 8 seconds, and at once when a phone comes back to the page). The seat key is kept on the device for each room code, and the room code goes in the address, so a reloaded page gets its seat back.
 
 ## Phases
 
 1. **Rules engine and computer players, on one device.** A browser game against computer players, with no server: the engine and computer players run in the browser. This lets the owner check how the rules feel early on. Before starting, Node.js has to be installed on the Mac (with Homebrew, or the installer from nodejs.org).
 2. **Online on the owner's Wi-Fi.** The game server, rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn timer and pause, and reactions.
 3. **Online anywhere, and polish.** A hosting service, a secure address, installing to the home screen, phone layouts, and simple sounds and animations.
+
+   Before the address is public, limits per device address, since for now the only limits are 100 games in total and a message rate per connection:
+   - at most about 5 rooms at once per address (not 1: friends on the same Wi-Fi share one public address);
+   - at most about 30 connections at once per address;
+   - at most a few new rooms per minute per address;
+   - behind a hosting service, the device's address read from the host's forwarding header, not the connection, or every player looks like the same address.
 4. **App stores.** The same app packaged for iPhone and Android with Capacitor and submitted, following the App Store steps noted for Penguin. A public list of open games could come in this phase or later.
 
 The screens talk to the game through one interface with two versions: a local one (phase 1, engine in the browser) and an online one (phase 2 on). So moving online doesn't change the screens.
@@ -186,17 +200,20 @@ The screens talk to the game through one interface with two versions: a local on
   - only the listed reactions being accepted, and no more than one every 2 seconds.
 - **The local game (unit tests).** Computer players move on their own, after their 2 seconds, and never for the person; pause holds them and resume gives them their full time again; a finished trick is shown before the next leader moves, after the last trick too, held while paused, and ended at once when the person leads; illegal moves are refused with a reason, a whole game plays through, and closing a game stops its computer players.
 - **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, that a trick you won is cleared from the table, and that the name and number of players are remembered.
+- **The table module, messages and server (unit tests).** The shared table's timing, the turn clock and moving for a player, away players, pause, and readiness for the next hand; that every kind of message is checked and anything else refused; and the server's rooms, joining, coming back with a seat key, host-only actions, reaction limits, idle rooms, the origin check, the message rate limit, the check-in with each browser, and a whole game over real WebSockets.
+- **Online play (end-to-end tests).** Separate browsers, each like its own phone, join one game: with a code and with a shared link, a code that doesn't exist, the host adding a computer player and starting, reactions shown to everyone, the host's pause stopping everyone's game, a computer player moving when a turn runs out, a reloaded page getting its seat back, and a player who leaves shown as away.
 
 ## Working on it
 
 Node.js (version 22 or later) is needed. In the repository folder:
 - `npm install` once, to fetch the tools;
 - `npm run check` to check the types and run the unit tests (a few seconds);
-- `npm run dev` to run the game at http://localhost:5173 on this Mac;
+- `npm run dev` to run the game server at http://localhost:3000 on this Mac, reloading as the code changes;
 - `npm run dev:wifi` to also open it to phones and computers on the same Wi-Fi, at the address it prints;
-- `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests, or `npm run check:all` for everything.
+- `npm start` to build the web app and serve it on the Wi-Fi, without the development tools;
+- `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests (they start their own server on port 3100), or `npm run check:all` for everything.
 
-Two options in the address help with testing: `?seed=123` deals the same game again, and `?fast` makes computer players move at once (and clears finished tricks after 0.3 seconds), for example http://localhost:5173/?seed=123&fast.
+Two options in the address help with testing a practice game: `?seed=123` deals the same game again, and `?fast` makes computer players move at once (and clears finished tricks after 0.3 seconds), for example http://localhost:3000/?seed=123&fast. Starting the server with `WEIRDY_FAST=1` makes online games quick too: computer players move at once and a turn lasts 3 seconds.
 
 ## Questions for later
 

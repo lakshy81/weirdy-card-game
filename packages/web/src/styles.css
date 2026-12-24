@@ -434,7 +434,6 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  flex-wrap: wrap;
 }
 
 /* The trump suit: a gold coin beside the trick, so it isn't taken for a played card. */
@@ -479,6 +478,22 @@ input:focus-visible {
   flex-wrap: wrap;
   justify-content: center;
   min-height: calc(var(--card-h) + 22px);
+}
+
+/* On a phone, 5 or 6 cards don't fit in one row beside the coin: they go in two rows of 3, with
+   the coin beside both rows, and room for both rows is kept from the start so nothing jumps. */
+.trick.two-rows {
+  display: grid;
+  grid-template-columns: repeat(3, var(--card-w));
+  align-content: center;
+  min-height: calc(2 * (var(--card-h) + 22px) + 8px);
+}
+
+@media (min-width: 700px) {
+  .trick.two-rows {
+    display: flex;
+    min-height: calc(var(--card-h) + 22px);
+  }
 }
 
 .played {
@@ -773,4 +788,218 @@ input:focus-visible {
   .facts {
     grid-template-columns: repeat(4, 1fr);
   }
+}
+
+/* Online play: the start screen's sections, the room, and the table's marks. */
+
+.home h2 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.home section form,
+.home .join {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home .join {
+  margin-top: 14px;
+}
+
+.wide {
+  width: 100%;
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--black);
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 700;
+}
+
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.code-input {
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-align: center;
+  font-weight: 700;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(200, 16, 46, 0.25);
+  border: 1px solid rgba(255, 154, 154, 0.5);
+  text-align: center;
+}
+
+.code-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-panel .hint {
+  margin: 0;
+}
+
+.code {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  padding-left: 0.25em;
+  color: var(--gold);
+}
+
+.link-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  user-select: all;
+  word-break: break-all;
+  text-align: center;
+}
+
+.seats {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+
+.seats li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+}
+
+.seats li.gone .seat-name {
+  opacity: 0.55;
+}
+
+.lobby .buttons button:not(.primary):not(.secondary) {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.player {
+  position: relative;
+}
+
+.player.away {
+  opacity: 0.6;
+}
+
+.badge.away-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: var(--ink);
+}
+
+/* Time left for the current turn. */
+.clock {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+
+.clock.low {
+  background: var(--hearts);
+  color: #fff;
+}
+
+.played-for {
+  font-size: 0.75rem;
+  color: var(--gold);
+  margin-top: 2px;
+}
+
+/* A reaction shows beside the player who sent it. */
+.reaction {
+  position: absolute;
+  top: -14px;
+  right: -6px;
+  font-size: 2rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  animation: pop 0.25s ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction {
+    animation: none;
+  }
+}
+
+.reactions {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.reaction-button {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  font-size: 1.3rem;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.reaction-button:disabled {
+  opacity: 0.4;
+}
+
+/* A seat's number: fixed for the game, in playing order. */
+.seat-number {
+  display: inline-block;
+  min-width: 1.35em;
+  height: 1.35em;
+  line-height: 1.35em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--black);
+  font-size: 0.75em;
+  font-weight: 800;
+  text-align: center;
+  vertical-align: 0.1em;
 }

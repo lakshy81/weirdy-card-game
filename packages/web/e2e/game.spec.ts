@@ -4,7 +4,7 @@ async function startGame(page: Page, name: string, players: number, address = "/
   await page.goto(address);
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: String(players), exact: true }).click();
-  await page.getByRole("button", { name: "Start game" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
 }
 
 /** Plays until the game is over: bids 2, chooses the first suit, and plays the first playable card. */
@@ -28,6 +28,9 @@ async function playToTheEnd(page: Page) {
 test("a whole game against computer players, then play again", async ({ page }) => {
   await startGame(page, "Lee", 3);
   await expect(page.getByLabel("Other players").locator(".player")).toHaveCount(2);
+  // Seats are numbered in playing order: you are 1, then the players after you.
+  await expect(page.getByLabel("Other players").locator(".seat-number")).toHaveText(["2", "3"]);
+  await expect(page.getByLabel("You").locator(".seat-number")).toHaveText("1");
   await expect(page.getByLabel("Your cards").locator(".card")).toHaveCount(11);
 
   await playToTheEnd(page);
@@ -88,7 +91,7 @@ test("remembers the name and number of players", async ({ page }) => {
   await page.getByRole("button", { name: "Quit" }).click();
   await expect(page.getByLabel("Your name")).toHaveValue("Robin");
   await expect(page.getByRole("button", { name: "5", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("You and 4 computer players.")).toBeVisible();
+  await expect(page.getByText("You and 4 computer players, on this device.")).toBeVisible();
 });
 
 test("pause holds the computer players until Resume", async ({ page }) => {
