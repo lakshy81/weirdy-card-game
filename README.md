@@ -4,6 +4,11 @@ A trick-taking card game for 3 to 6 players. Bid how many tricks you'll take, th
 
 **Play:** https://weirdy.onrender.com (on a phone, add it to the home screen to open it like an app). The first visit after a quiet spell can take about a minute while the server wakes up.
 
+## Credits
+
+- **Invented by** Sundar D. Lakshminarayanan.
+- **Web version designed and built by** Sundar D. Lakshminarayanan, Geetha B. Lakshminarayanan, Jessica L. Jarecki and Lakshmi N. Bairavasundaram.
+
 ## The game in brief
 
 - Each player gets 11 cards from one or two decks, depending on the number of players. The Jack is the highest card in every suit.

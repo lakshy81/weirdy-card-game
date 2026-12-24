@@ -1135,3 +1135,20 @@ input:focus-visible {
 .home {
   padding-top: max(32px, calc(env(safe-area-inset-top) + 16px));
 }
+
+/* Who made Weirdy, at the bottom of the start screen. */
+.credits {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.credits p {
+  margin: 0 0 4px;
+}
+
+.credits .person {
+  white-space: nowrap;
+}

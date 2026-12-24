@@ -289,3 +289,12 @@ test("iPhones are told how to add the game to the home screen", async ({ browser
   await expect(page.getByLabel("Install")).toHaveCount(0);
   await iphone.close();
 });
+
+test("the start screen credits the game's inventor and the web version's makers", async ({ page }) => {
+  await page.goto("/");
+  const credits = page.locator(".credits");
+  await expect(credits).toContainText("Weirdy was invented by Sundar D. Lakshminarayanan.");
+  await expect(credits).toContainText(
+    "Web version designed and built by Sundar D. Lakshminarayanan, Geetha B. Lakshminarayanan, Jessica L. Jarecki and Lakshmi N. Bairavasundaram.",
+  );
+});
