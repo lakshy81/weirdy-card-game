@@ -6,7 +6,8 @@ import { Table } from "./components/Table";
 
 /**
  * Options from the address, for testing and replaying:
- * `?seed=123` deals the same game again, and `?fast` makes computer players move at once.
+ * `?seed=123` deals the same game again, and `?fast` makes computer players move at once and
+ * clears finished tricks after a moment.
  */
 function addressOptions() {
   const params = new URLSearchParams(location.search);
@@ -36,5 +37,14 @@ export function App() {
   }
 
   if (!game || !setup) return <Home onStart={start} />;
-  return <Table key={game.number} client={game.client} onPlayAgain={() => start(setup)} onQuit={quit} />;
+  const fast = new URLSearchParams(location.search).has("fast");
+  return (
+    <Table
+      key={game.number}
+      client={game.client}
+      onPlayAgain={() => start(setup)}
+      onQuit={quit}
+      {...(fast ? { trickClearDelay: 300 } : {})}
+    />
+  );
 }
