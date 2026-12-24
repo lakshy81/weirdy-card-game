@@ -123,12 +123,21 @@ The app sends only which one of these it is, never text, so there's nothing to m
 
 Rooms and games are kept in the server's memory. A game in progress is lost if the server restarts, which is acceptable for the first versions.
 
-**Fair play.** The server only accepts legal moves, made by the seat whose turn it is, from the device holding that seat's key. Names are limited in length and to printable characters, and are shown as text. Each connection can send only a limited number of messages per second.
+**Fair play.** The server only accepts legal moves, made by the seat whose turn it is, from the device holding that seat's key. Names are limited in length and to printable characters, and are shown as text. Each connection can send only a limited number of messages per second (10, with bursts of 20).
+
+**Limits per address.** So that one device, or one script, can't take up the whole server (`packages/server/src/limits.ts`):
+- at most 100 games on the server;
+- at most 5 games at once created from one address (not 1: friends on the same Wi-Fi share one public address);
+- at most 3 new games a minute from one address;
+- at most 30 connections at once from one address (each open page is one);
+- at most 10 codes a minute from one address that match no game, so no one can find games by guessing codes (with 4 characters there are about a million codes, so guessing at that rate would take days).
+
+An IPv6 address counts by its first 64 bits, since one home or phone gets a whole block of that size. A game is removed as soon as every person in it has chosen to leave (not just lost their connection), so it stops counting; otherwise it is removed after 30 minutes with no one connected. Behind a hosting service, every connection comes from the service's own computers, so the server must be started with `WEIRDY_TRUST_PROXY=1` to read each device's address from the X-Forwarded-For header the service adds (the last address in it); otherwise all players would count as one address. Check how the chosen service sets that header before relying on it. The browser tests run the server with `--no-limits`, since they all connect from one computer.
 
 ## Screens
 
 1. **Home:** your name; "Play with friends", with Create a Game and Join Game (enter a code); and "Practice", a game on this device against computer players, with the number of players (3 to 6) and Start Practice. Below is a short "How to play" for the number of players chosen: a compact grid of this game's facts (players, decks, ranks used, the lowest card, cards used, dealt and set aside, the score to win), then the rules in brief. The name and number of players are remembered on the device. A shared link opens Home with the code filled in, and Join Game as the main button.
-2. **Room:** the code in large letters, a Share Link button (the phone's share sheet, or copying the link) and the link itself; the seats, marking you and the host; for the host, Add Computer Player, × to remove a computer player or someone who has left, and Start Game (from 3 players); for everyone else, "Waiting for … to start the game", and Leave.
+2. **Room:** the code in large letters, a Copy Link button (which works on the Wi-Fi server too), a Share button for the phone's share sheet where the browser offers it (only on https pages), and the link itself; the seats, marking you and the host; for the host, Add Computer Player, × to remove a computer player or someone who has left, and Start Game (from 3 players); for everyone else, "Waiting for … to start the game", and Leave.
 3. **Table:**
    - your cards along the bottom;
    - the other players around the table, each with their bid, tricks won and score. Every seat, yours included, has a number fixed for the whole game (seat 1 is the room's first seat; in practice, you). Play goes up in number and from the last back to 1, and the other players are listed starting with the one after you, so the order of play is clear. The room screen numbers the seats the same way;
@@ -137,7 +146,8 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
    - the time left for the current turn;
    - the reaction emoji;
    - for the host, Pause and Resume;
-   - a Rules button, which shows the same facts and rules as "How to play" (in a local game it pauses the game while open).
+   - a Rules button, which shows the same facts and rules as "How to play" (in a local game it pauses the game while open);
+   - a sound switch (🔔/🔕), remembered on the device.
 
    Cards you can't play are dimmed, and only playable cards can be clicked. A line in the middle says what's happening ("Ada is bidding…", "Your lead"). Between tricks, the trick just won stays on the table, with the winning card marked, until the next card is led. Seats that are away, and moves a computer made for a player, are marked.
 4. **End of hand:** each player's bid, tricks and points, and the new scores. Online, Next Hand marks you ready, and the next hand starts when everyone is ready, or after 30 seconds (counted down on screen).
@@ -146,6 +156,12 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
 The layout works on a phone held upright and on a computer screen. On a phone, the cards in your hand overlap so all 11 fit; the large rank and suit in each card's corner stay visible. With 5 or 6 players, a phone shows the trick in two rows of 3, with the trump coin beside both rows. On larger screens the same layout is scaled up (text, cards, buttons), with a gap between suits in your hand.
 
 Cards use a four-colour deck, so every suit looks different: ♠ black, ♥ red, ♦ blue, ♣ green. The rank is in a classic card typeface (Georgia), and Jacks, Queens and Kings have a picture: ♞ (a knight, the old "knave"), ♛ and ♚. Trump cards have a gold border wherever they are. When a trick is finished it is shown for a moment: no one is highlighted and the end of the hand isn't shown yet, while the winning card is lifted, with "wins" under it. Then the winner is highlighted as the next leader. A finished trick is cleared from the table 5 seconds after it ends, if no one has led the next one by then, so when you won it the empty table shows it's your lead. Cards you can't play are greyed. On narrow phones the top bar leaves out the trump suit, which the coin by the trick shows. Headings, the tagline and status lines use balanced wrapping, so a line never ends with one word left alone.
+
+**Sounds and motion.** Two soft chimes, made in code: two rising notes when it becomes your turn, and three when a hand is over. They are on to begin with; the switch in the top bar turns them off. Phones only allow sound after the page has been touched, so sound starts with the first tap. A played card slides to the table from the player's box, and when it's your turn your box and the bid or trump buttons glow gently. Devices set to reduce motion get no sliding and a steady glow.
+
+**Screen awake.** While a game is going, the app asks the phone to keep the screen on. Browsers only allow this on secure (https) pages and on the computer's own address, so on the Wi-Fi server the screen can still go dark; it works once the game has a secure address.
+
+**Phone sizes.** Checked on small (320 and 375 wide), large (430 wide) and sideways phones. The layout keeps clear of the iPhone's notch and home bar, also sideways. Sideways, the cards are a little smaller and your box sits beside the reactions, so the whole table fits; the smallest phones scroll a little while you bid.
 
 The Rules window has a × to close it, keeps clear of the screen's edges and scrolls inside if needed. On larger screens it is wider, with its facts four to a row.
 
@@ -166,12 +182,6 @@ The screens (`packages/web/src/components`) talk to a game through the `GameClie
 1. **Rules engine and computer players, on one device.** A browser game against computer players, with no server: the engine and computer players run in the browser. This lets the owner check how the rules feel early on. Before starting, Node.js has to be installed on the Mac (with Homebrew, or the installer from nodejs.org).
 2. **Online on the owner's Wi-Fi.** The game server, rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn timer and pause, and reactions.
 3. **Online anywhere, and polish.** A hosting service, a secure address, installing to the home screen, phone layouts, and simple sounds and animations.
-
-   Before the address is public, limits per device address, since for now the only limits are 100 games in total and a message rate per connection:
-   - at most about 5 rooms at once per address (not 1: friends on the same Wi-Fi share one public address);
-   - at most about 30 connections at once per address;
-   - at most a few new rooms per minute per address;
-   - behind a hosting service, the device's address read from the host's forwarding header, not the connection, or every player looks like the same address.
 4. **App stores.** The same app packaged for iPhone and Android with Capacitor and submitted, following the App Store steps noted for Penguin. A public list of open games could come in this phase or later.
 
 The screens talk to the game through one interface with two versions: a local one (phase 1, engine in the browser) and an online one (phase 2 on). So moving online doesn't change the screens.
@@ -200,7 +210,7 @@ The screens talk to the game through one interface with two versions: a local on
   - only the listed reactions being accepted, and no more than one every 2 seconds.
 - **The local game (unit tests).** Computer players move on their own, after their 2 seconds, and never for the person; pause holds them and resume gives them their full time again; a finished trick is shown before the next leader moves, after the last trick too, held while paused, and ended at once when the person leads; illegal moves are refused with a reason, a whole game plays through, and closing a game stops its computer players.
 - **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, that a trick you won is cleared from the table, and that the name and number of players are remembered.
-- **The table module, messages and server (unit tests).** The shared table's timing, the turn clock and moving for a player, away players, pause, and readiness for the next hand; that every kind of message is checked and anything else refused; and the server's rooms, joining, coming back with a seat key, host-only actions, reaction limits, idle rooms, the origin check, the message rate limit, the check-in with each browser, and a whole game over real WebSockets.
+- **The table module, messages and server (unit tests).** The shared table's timing, the turn clock and moving for a player, away players, pause, and readiness for the next hand; that every kind of message is checked and anything else refused; and the server's rooms, joining, coming back with a seat key, host-only actions, reaction limits, idle rooms, the origin check, the message rate limit, the limits per address (rooms at once, new rooms a minute, connections, reading the address behind a hosting service, IPv6 blocks), removing abandoned games, the check-in with each browser, and a whole game over real WebSockets.
 - **Online play (end-to-end tests).** Separate browsers, each like its own phone, join one game: with a code and with a shared link, a code that doesn't exist, the host adding a computer player and starting, reactions shown to everyone, the host's pause stopping everyone's game, a computer player moving when a turn runs out, a reloaded page getting its seat back, and a player who leaves shown as away.
 
 ## Working on it

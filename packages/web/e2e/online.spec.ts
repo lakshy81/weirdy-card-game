@@ -129,3 +129,14 @@ test("a player who leaves shows as away, and the game goes on", async ({ browser
   await expect(host.locator(".player.away")).toHaveCount(1);
   await expect(host.locator(".player.away")).toContainText("Ben");
 });
+
+test("Copy link copies the game's link", async ({ browser }) => {
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const host = await context.newPage();
+  await host.goto("/");
+  await host.getByLabel("Your name").fill("Ana");
+  const code = await createGame(host);
+  await host.getByRole("button", { name: "Copy link" }).click();
+  await expect(host.getByRole("status")).toHaveText("Link copied. Paste it into a message.");
+  expect(await host.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/\\?room=${code}$`));
+});

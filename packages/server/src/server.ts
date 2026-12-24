@@ -7,6 +7,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type WebSocket, WebSocketServer } from "ws";
 import { MAX_MESSAGE_BYTES, type ServerMessage, parseClientMessage } from "@weirdy/protocol";
+import { type AddressLimits, DEFAULT_LIMITS, LastMinute, clientAddress } from "./limits";
 import { type Connection, type Room, type RoomSettings, Rooms } from "./rooms";
 
 export const WEB_DIR = fileURLToPath(new URL("../../web", import.meta.url));
@@ -20,6 +21,13 @@ export interface ServerOptions {
   settings: RoomSettings;
   /** How often to check that each device is still there, in milliseconds. */
   heartbeat?: number;
+  /** Limits per device address (DEFAULT_LIMITS unless given), or null for none, for testing. */
+  limits?: AddressLimits | null;
+  /**
+   * Read each device's address from the X-Forwarded-For header that a hosting service adds. Only
+   * behind such a service: otherwise anyone could send the header with any address.
+   */
+  trustProxy?: boolean;
 }
 
 /** A device may send this many messages a second, with short bursts of up to twice that. */
@@ -32,7 +40,10 @@ export interface RunningServer {
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const rooms = new Rooms(options.settings);
+  const limits = options.limits === undefined ? DEFAULT_LIMITS : options.limits;
+  const rooms = new Rooms(options.settings, undefined, limits);
+  const connectionsFrom = new Map<string, number>();
+  const wrongCodes = new LastMinute();
   const server = createServer();
   const handlePage = options.dev ? await devPages(server) : builtPages();
   server.on("request", handlePage);
@@ -51,9 +62,22 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       socket.destroy();
       return;
     }
+    const address = clientAddress(request, options.trustProxy ?? false);
     sockets.handleUpgrade(request, socket, head, (ws) => {
+      const open = connectionsFrom.get(address) ?? 0;
+      if (limits && open >= limits.connections) {
+        ws.send(JSON.stringify({ t: "error", message: "Too many connections from your network.", fatal: true } satisfies ServerMessage));
+        ws.close(1008, "Too many connections");
+        return;
+      }
+      connectionsFrom.set(address, open + 1);
+      ws.on("close", () => {
+        const left = (connectionsFrom.get(address) ?? 1) - 1;
+        if (left > 0) connectionsFrom.set(address, left);
+        else connectionsFrom.delete(address);
+      });
       sockets.emit("connection", ws, request);
-      connect(ws, rooms);
+      connect(ws, rooms, address, limits, wrongCodes);
     });
   });
 
@@ -73,7 +97,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ws.ping();
     }
   }, options.heartbeat ?? 15_000);
-  const sweep = setInterval(() => rooms.sweep(), 60_000);
+  const sweep = setInterval(() => {
+    rooms.sweep();
+    wrongCodes.prune();
+  }, 60_000);
 
   await new Promise<void>((done) => server.listen(options.port, options.host, done));
   const address = server.address();
@@ -93,7 +120,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 }
 
 /** One device: its messages go to its room, after checks. */
-function connect(ws: WebSocket, rooms: Rooms): void {
+function connect(ws: WebSocket, rooms: Rooms, address: string, limits: AddressLimits | null, wrongCodes: LastMinute): void {
   let room: Room | null = null;
   const connection: Connection = {
     send(message: ServerMessage) {
@@ -124,26 +151,34 @@ function connect(ws: WebSocket, rooms: Rooms): void {
 
     if (room) {
       room.handle(connection, message);
-      if (message.t === "leave") room = null;
+      if (message.t === "leave") {
+        rooms.removeIfAbandoned(room);
+        room = null;
+      }
       return;
     }
     switch (message.t) {
       case "create": {
-        const created = rooms.create(message.name, connection);
+        const created = rooms.create(message.name, connection, address);
         if (typeof created === "string") connection.send({ t: "error", message: created, fatal: true });
         else room = created;
         return;
       }
       case "join":
       case "rejoin": {
+        if (limits && wrongCodes.count(address) >= limits.wrongCodesPerMinute) {
+          connection.send({ t: "error", message: "Too many codes that didn't match a game. Try again in a minute.", fatal: true });
+          return;
+        }
         const found = rooms.get(message.code);
-        const error = !found
-          ? "There's no game with that code."
-          : message.t === "join"
-            ? found.join(message.name, connection)
-            : found.rejoin(message.key, connection);
-        if (error) connection.send({ t: "error", message: error, fatal: true });
-        else room = found!;
+        if (!found) {
+          wrongCodes.add(address);
+          connection.send({ t: "error", message: "There's no game with that code.", fatal: true, gone: true });
+          return;
+        }
+        const error = message.t === "join" ? found.join(message.name, connection) : found.rejoin(message.key, connection);
+        if (error) connection.send({ t: "error", message: error, fatal: true, ...(message.t === "rejoin" ? { gone: true } : {}) });
+        else room = found;
         return;
       }
       default:

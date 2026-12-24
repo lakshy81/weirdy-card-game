@@ -217,3 +217,61 @@ test("a trick you won is cleared from the table, so it's clear you lead the next
   await expect(page.locator(".trick .card")).toHaveCount(0);
   await expect(status).toHaveText(/Your lead|The (hand|game) is over/);
 });
+
+test("the sound switch is remembered, and your box glows when it's your turn", async ({ page }) => {
+  await startGame(page, "Lee", 3);
+  const sound = page.getByRole("button", { name: "Sound on" });
+  await sound.click();
+  await expect(page.getByRole("button", { name: "Sound off" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("You").locator(".player.my-turn")).toBeVisible();
+  await expect(page.getByLabel("Other players").locator(".my-turn")).toHaveCount(0);
+  await page.getByRole("button", { name: "Quit" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.getByRole("button", { name: "Sound off" })).toBeVisible();
+});
+
+test("a chime plays on each of your turns, also after the phone pauses the page's sound", async ({ page }) => {
+  // Counts the tones played, and keeps hold of the sound system so the test can pause it.
+  await page.addInitScript(() => {
+    const w = window as unknown as { tones: number; audio?: AudioContext };
+    w.tones = 0;
+    const Original = window.AudioContext;
+    window.AudioContext = class extends Original {
+      constructor() {
+        super();
+        w.audio = this;
+      }
+      override createOscillator() {
+        if (this.state === "running") w.tones++;
+        return super.createOscillator();
+      }
+    };
+  });
+  await startGame(page, "Lee", 3);
+  const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones);
+  const bid = page.getByRole("group", { name: "Your bid" });
+  await expect(bid).toBeVisible();
+  await bid.getByRole("button", { name: "1", exact: true }).click();
+
+  /** Plays the first allowed move each time it's this player's turn, `turns` times. */
+  async function playTurns(turns: number) {
+    for (let done = 0; done < turns; ) {
+      const trump = page.getByRole("group", { name: "Choose trump" });
+      const cards = page.getByLabel("Your cards").getByRole("button");
+      if (await trump.isVisible()) await trump.getByRole("button").first().click();
+      else if ((await cards.count()) > 0) await cards.first().click();
+      else {
+        await page.waitForTimeout(20);
+        continue;
+      }
+      done++;
+    }
+  }
+  await playTurns(3);
+  const before = await tones();
+  expect(before).toBeGreaterThanOrEqual(6); // Two notes a turn.
+  // The phone pauses the sound (screen dimmed, a notification...), then the person taps again.
+  await page.evaluate(() => (window as unknown as { audio: AudioContext }).audio.suspend());
+  await playTurns(3);
+  expect(await tones()).toBeGreaterThanOrEqual(before + 4);
+});

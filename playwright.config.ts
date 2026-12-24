@@ -12,7 +12,7 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: "WEIRDY_FAST=1 tsx packages/server/src/main.ts --dev --port 3100",
+    command: "WEIRDY_FAST=1 tsx packages/server/src/main.ts --dev --port 3100 --no-limits",
     url: "http://localhost:3100",
     reuseExistingServer: false,
   },

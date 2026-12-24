@@ -16,6 +16,7 @@ beforeAll(async () => {
     dev: false,
     settings: { moveDelay: 5, trickDelay: 5, turnLimit: 50, nextHandDelay: 20 },
     heartbeat: 200,
+    limits: null, // These tests all connect from this computer; the limits have their own tests.
   });
   url = `ws://127.0.0.1:${server.port}/ws`;
 }, 30_000);
@@ -32,8 +33,8 @@ class Device {
   readonly opened: Promise<void>;
   closed = false;
 
-  constructor(headers: Record<string, string> = {}, options: { autoPong?: boolean } = {}) {
-    this.ws = new WebSocket(url, { headers, ...options });
+  constructor(headers: Record<string, string> = {}, options: { autoPong?: boolean } = {}, address = url) {
+    this.ws = new WebSocket(address, { headers, ...options });
     this.opened = new Promise((done, fail) => {
       this.ws.on("open", () => done());
       this.ws.on("error", fail);
@@ -121,6 +122,7 @@ describe("the game server", () => {
       t: "error",
       message: "There's no game with that code.",
       fatal: true,
+      gone: true,
     });
     device.send("not json");
     device.send({ t: "move", action: { type: "cheat" } });
@@ -163,5 +165,84 @@ describe("the game server", () => {
     expect(await page.text()).toContain('<div id="root">');
     const sneaky = await fetch(`${base}/..%2f..%2fpackage.json`);
     expect(await sneaky.text()).not.toContain('"workspaces"');
+  });
+});
+
+describe("the game server's limits per address", () => {
+  let limited: RunningServer;
+  let limitedUrl: string;
+  beforeAll(async () => {
+    limited = await startServer({
+      port: 0,
+      host: "127.0.0.1",
+      dev: false,
+      settings: { moveDelay: 5, trickDelay: 5, turnLimit: 50, nextHandDelay: 20 },
+      limits: { rooms: 1, roomsPerMinute: 10, connections: 2, wrongCodesPerMinute: 3 },
+      trustProxy: true, // So each test device can say which address it's from.
+    });
+    limitedUrl = `ws://127.0.0.1:${limited.port}/ws`;
+  }, 30_000);
+  afterAll(async () => {
+    await limited.close();
+  });
+
+  /** A device that says it's from `address`, as a hosting service would. */
+  function from(address: string): Device {
+    return new Device({ "x-forwarded-for": address }, {}, limitedUrl);
+  }
+
+  it("refuses more connections at once from one address", async () => {
+    const a = from("203.0.113.1");
+    const b = from("203.0.113.1");
+    await Promise.all([a.opened, b.opened]);
+    const c = from("203.0.113.1");
+    expect(await c.waitFor((m) => m.t === "error")).toMatchObject({ message: "Too many connections from your network.", fatal: true });
+    // Another address is fine, and a closed connection makes room for a new one.
+    const other = from("203.0.113.2");
+    await other.opened;
+    a.close();
+    await new Promise((done) => setTimeout(done, 100));
+    const d = from("203.0.113.1");
+    await d.opened;
+    d.send({ t: "create", name: "Lee" });
+    await d.waitFor((m) => m.t === "joined");
+    for (const device of [b, other, d]) device.close();
+  });
+
+  it("refuses more rooms at once from one address, until one is abandoned", async () => {
+    const a = from("203.0.113.3");
+    await a.opened;
+    a.send({ t: "create", name: "Lee" });
+    await a.waitFor((m) => m.t === "joined");
+    const b = from("203.0.113.3");
+    await b.opened;
+    b.send({ t: "create", name: "Sam" });
+    expect(await b.waitFor((m) => m.t === "error")).toMatchObject({ message: expect.stringMatching(/Too many games are open/) });
+    b.close(); // As the app does after an error that sends it back to the start.
+    a.send({ t: "leave" });
+    await new Promise((done) => setTimeout(done, 100));
+    const c = from("203.0.113.3");
+    await c.opened;
+    c.send({ t: "create", name: "Kai" });
+    await c.waitFor((m) => m.t === "joined");
+    for (const device of [a, b, c]) device.close();
+  });
+
+  it("refuses more wrong codes from one address, so no one can find games by guessing", async () => {
+    const host = from("203.0.113.5");
+    await host.opened;
+    host.send({ t: "create", name: "Lee" });
+    const joined = await host.waitFor((m) => m.t === "joined");
+    const code = (joined as { code: string }).code;
+    const guesser = from("203.0.113.6");
+    await guesser.opened;
+    const wrong = code === "ZZZZ" ? "YYYY" : "ZZZZ";
+    for (let i = 0; i < 3; i++) guesser.send({ t: "join", code: wrong, name: "Sam" });
+    await new Promise((done) => setTimeout(done, 100));
+    // Even the right code is refused now, for a minute.
+    guesser.send({ t: "join", code, name: "Sam" });
+    await guesser.waitFor((m) => m.t === "error" && /Too many codes/.test(m.message));
+    expect(guesser.messages.some((m) => m.t === "joined")).toBe(false);
+    for (const device of [host, guesser]) device.close();
   });
 });
