@@ -192,3 +192,25 @@ test("no one is highlighted while a finished trick is shown, then the winner is"
   // After the moment, the winner (who leads next) is highlighted.
   await expect(page.locator(".player.turn")).toHaveCount(1, { timeout: 4000 });
 });
+
+test("a trick you won is cleared from the table, so it's clear you lead the next one", async ({ page }) => {
+  await startGame(page, "Lee", 4);
+  const status = page.getByRole("status");
+  const won = page.locator(".played.winner figcaption", { hasText: "Lee" });
+  for (let step = 0; step < 3000; step++) {
+    if (await won.isVisible()) break;
+    const bid = page.getByRole("group", { name: "Your bid" });
+    const trump = page.getByRole("group", { name: "Choose trump" });
+    const next = page.getByRole("button", { name: "Next hand" });
+    const playable = page.getByLabel("Your cards").getByRole("button");
+    if (await bid.isVisible()) await bid.getByRole("button", { name: "6", exact: true }).click();
+    else if (await trump.isVisible()) await trump.getByRole("button").first().click();
+    else if (await next.isVisible()) await next.click();
+    else if ((await playable.count()) > 0) await playable.last().click();
+    else await page.waitForTimeout(10);
+  }
+  await expect(won).toBeVisible();
+  // Then, without anyone playing, the table is cleared and it says it's your lead.
+  await expect(page.locator(".trick .card")).toHaveCount(0);
+  await expect(status).toHaveText(/Your lead|The (hand|game) is over/);
+});

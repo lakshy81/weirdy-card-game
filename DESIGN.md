@@ -145,7 +145,7 @@ Rooms and games are kept in the server's memory. A game in progress is lost if t
 
 The layout works on a phone held upright and on a computer screen. On a phone, the cards in your hand overlap so all 11 fit; the large rank and suit in each card's corner stay visible. On larger screens the same layout is scaled up (text, cards, buttons), with a gap between suits in your hand.
 
-Cards use a four-colour deck, so every suit looks different: ♠ black, ♥ red, ♦ blue, ♣ green. The rank is in a classic card typeface (Georgia), and Jacks, Queens and Kings have a picture: ♞ (a knight, the old "knave"), ♛ and ♚. Trump cards have a gold border wherever they are. When a trick is finished it is shown for a moment: no one is highlighted and the end of the hand isn't shown yet, while the winning card is lifted, with "wins" under it. Then the winner is highlighted as the next leader. Cards you can't play are greyed. On narrow phones the top bar leaves out the trump suit, which the coin by the trick shows. Headings, the tagline and status lines use balanced wrapping, so a line never ends with one word left alone.
+Cards use a four-colour deck, so every suit looks different: ♠ black, ♥ red, ♦ blue, ♣ green. The rank is in a classic card typeface (Georgia), and Jacks, Queens and Kings have a picture: ♞ (a knight, the old "knave"), ♛ and ♚. Trump cards have a gold border wherever they are. When a trick is finished it is shown for a moment: no one is highlighted and the end of the hand isn't shown yet, while the winning card is lifted, with "wins" under it. Then the winner is highlighted as the next leader. A finished trick is cleared from the table 5 seconds after it ends, if no one has led the next one by then, so when you won it the empty table shows it's your lead. Cards you can't play are greyed. On narrow phones the top bar leaves out the trump suit, which the coin by the trick shows. Headings, the tagline and status lines use balanced wrapping, so a line never ends with one word left alone.
 
 The Rules window has a × to close it, keeps clear of the screen's edges and scrolls inside if needed. On larger screens it is wider, with its facts four to a row.
 
@@ -185,7 +185,7 @@ The screens talk to the game through one interface with two versions: a local on
   - only the host being able to pause;
   - only the listed reactions being accepted, and no more than one every 2 seconds.
 - **The local game (unit tests).** Computer players move on their own, after their 2 seconds, and never for the person; pause holds them and resume gives them their full time again; a finished trick is shown before the next leader moves, after the last trick too, held while paused, and ended at once when the person leads; illegal moves are refused with a reason, a whole game plays through, and closing a game stops its computer players.
-- **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, and that the name and number of players are remembered.
+- **Screens (end-to-end tests with Playwright).** A browser plays through whole games, on a computer-sized and a phone-sized screen. The tests check the end-of-hand and game-over results, Play Again, that only cards of the suit led can be played, pause and resume, the facts in "How to play" and the Rules window for different numbers of players, that Rules pauses the game and leaves an already paused game paused, that exactly the trump cards have the gold border, that no one is highlighted while a finished trick is shown, that a trick you won is cleared from the table, and that the name and number of players are remembered.
 
 ## Working on it
 
@@ -196,7 +196,7 @@ Node.js (version 22 or later) is needed. In the repository folder:
 - `npm run dev:wifi` to also open it to phones and computers on the same Wi-Fi, at the address it prints;
 - `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests, or `npm run check:all` for everything.
 
-Two options in the address help with testing: `?seed=123` deals the same game again, and `?fast` makes computer players move at once, for example http://localhost:5173/?seed=123&fast.
+Two options in the address help with testing: `?seed=123` deals the same game again, and `?fast` makes computer players move at once (and clears finished tricks after 0.3 seconds), for example http://localhost:5173/?seed=123&fast.
 
 ## Questions for later
 

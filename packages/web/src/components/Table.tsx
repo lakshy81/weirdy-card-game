@@ -4,13 +4,18 @@ import type { GameClient, Seat } from "../game/client";
 import { CardFace, SUIT_NAME, SUIT_SYMBOL } from "./CardFace";
 import { RulesDialog } from "./Rules";
 
+/** How long a finished trick stays on the table, if no one leads the next one sooner. */
+export const TRICK_CLEAR_DELAY = 5000;
+
 interface Props {
   client: GameClient;
   onPlayAgain: () => void;
   onQuit: () => void;
+  /** Milliseconds; TRICK_CLEAR_DELAY unless testing. */
+  trickClearDelay?: number;
 }
 
-export function Table({ client, onPlayAgain, onQuit }: Props) {
+export function Table({ client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLEAR_DELAY }: Props) {
   const [view, setView] = useState(() => client.current());
   const [paused, setPaused] = useState(() => client.isPaused());
   const [showingTrick, setShowingTrick] = useState(() => client.isShowingTrick());
@@ -29,6 +34,16 @@ export function Table({ client, onPlayAgain, onQuit }: Props) {
 
   const seats = client.seats;
   const me = client.mySeat;
+  // A finished trick is cleared from the table after a while, so when it's your lead after
+  // winning it, the empty table shows it's time to play.
+  const lastTrick = `${view.handNumber}-${view.tricks.length}`;
+  const [clearedTrick, setClearedTrick] = useState<string | null>(null);
+  useEffect(() => {
+    if (view.tricks.length === 0) return;
+    const timer = setTimeout(() => setClearedTrick(lastTrick), trickClearDelay);
+    return () => clearTimeout(timer);
+  }, [lastTrick, view.tricks.length, trickClearDelay]);
+
   const myTurn = view.turn === me;
   // While a finished trick is shown, no one is highlighted, so it's clear who won it.
   const highlighted = showingTrick ? null : view.turn;
@@ -84,7 +99,7 @@ export function Table({ client, onPlayAgain, onQuit }: Props) {
               <span className="symbol">{SUIT_SYMBOL[view.trump]}</span>
             </div>
           )}
-          <TrickArea view={view} seats={seats} />
+          <TrickArea view={view} seats={seats} showFinished={clearedTrick !== lastTrick} />
         </div>
         <p className="status" role="status">
           {statusText(view, seats, me, showingTrick)}
@@ -187,10 +202,10 @@ function PlayerBox(props: { seat: number; seats: readonly Seat[]; view: PlayerVi
   );
 }
 
-/** The trick being played or, between tricks, the one just won. */
-function TrickArea({ view, seats }: { view: PlayerView; seats: readonly Seat[] }) {
-  const trick: Trick | null =
-    view.currentTrick && view.currentTrick.plays.length > 0 ? view.currentTrick : (view.tricks.at(-1) ?? null);
+/** The trick being played or, between tricks, the one just won until it is cleared. */
+function TrickArea({ view, seats, showFinished }: { view: PlayerView; seats: readonly Seat[]; showFinished: boolean }) {
+  const playing = view.currentTrick && view.currentTrick.plays.length > 0 ? view.currentTrick : null;
+  const trick: Trick | null = playing ?? (showFinished ? (view.tricks.at(-1) ?? null) : null);
   if (!trick || view.phase === "bidding" || view.phase === "trump") {
     return <div className="trick empty" />;
   }
