@@ -155,7 +155,8 @@ export class OnlineConnection {
         return;
       case "error":
         if (message.fatal) {
-          if (this.intent.kind === "rejoin") saveKey(this.intent.code, null);
+          // Forget the seat only if it's gone, not when the server is just busy.
+          if (message.gone && this.intent.kind === "rejoin") saveKey(this.intent.code, null);
           this.update({ connection: "ended", error: message.message });
           this.ws?.close();
         } else {

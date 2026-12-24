@@ -225,3 +225,71 @@ describe("rooms no one uses", () => {
     expect(rooms.size).toBe(1);
   });
 });
+
+describe("limits per address", () => {
+  it("allows only so many rooms at once from one address, and frees one when it's abandoned", () => {
+    const rooms = new Rooms(settings, 100, { rooms: 2, roomsPerMinute: 10 });
+    const host = new Device();
+    const first = rooms.create("A", host, "1.2.3.4") as Room;
+    expect(rooms.create("B", new Device(), "1.2.3.4")).not.toBeTypeOf("string");
+    expect(rooms.create("C", new Device(), "1.2.3.4")).toMatch(/Too many games are open from your network/);
+    // Another address isn't affected.
+    expect(rooms.create("D", new Device(), "5.6.7.8")).not.toBeTypeOf("string");
+    // The only person leaves the first room before the game: it's removed, and a new one can be made.
+    first.handle(host, { t: "leave" });
+    rooms.removeIfAbandoned(first);
+    expect(rooms.get(first.code)).toBeUndefined();
+    expect(rooms.create("E", new Device(), "1.2.3.4")).not.toBeTypeOf("string");
+  });
+
+  it("allows only so many new rooms a minute from one address", () => {
+    const rooms = new Rooms(settings, 100, { rooms: 10, roomsPerMinute: 2 });
+    rooms.create("A", new Device(), "1.2.3.4");
+    rooms.create("B", new Device(), "1.2.3.4");
+    expect(rooms.create("C", new Device(), "1.2.3.4")).toMatch(/Try again in a minute/);
+    vi.advanceTimersByTime(60_000);
+    expect(rooms.create("C", new Device(), "1.2.3.4")).not.toBeTypeOf("string");
+  });
+
+  it("has no limits per address unless given them", () => {
+    const rooms = new Rooms(settings);
+    for (let i = 0; i < 20; i++) expect(rooms.create("A", new Device(), "1.2.3.4")).not.toBeTypeOf("string");
+  });
+});
+
+describe("abandoned rooms", () => {
+  function startedWithTwo() {
+    const { rooms, room, devices } = roomWith("Lee", "Sam");
+    room.handle(devices[0]!, { t: "addComputer" });
+    room.handle(devices[0]!, { t: "start" });
+    return { rooms, room, devices };
+  }
+
+  it("are removed once every person has chosen to leave the game", () => {
+    const { rooms, room, devices } = startedWithTwo();
+    room.handle(devices[0]!, { t: "leave" });
+    rooms.removeIfAbandoned(room);
+    expect(rooms.size).toBe(1);
+    room.handle(devices[1]!, { t: "leave" });
+    rooms.removeIfAbandoned(room);
+    expect(rooms.size).toBe(0);
+  });
+
+  it("are kept while someone has only lost their connection, since they may come back", () => {
+    const { rooms, room, devices } = startedWithTwo();
+    room.handle(devices[0]!, { t: "leave" });
+    room.disconnect(devices[1]!);
+    rooms.removeIfAbandoned(room);
+    expect(rooms.size).toBe(1);
+  });
+
+  it("aren't abandoned by someone who left and came back", () => {
+    const { rooms, room, devices } = startedWithTwo();
+    const key = devices[0]!.key;
+    room.handle(devices[0]!, { t: "leave" });
+    room.rejoin(key, new Device());
+    room.handle(devices[1]!, { t: "leave" });
+    rooms.removeIfAbandoned(room);
+    expect(rooms.size).toBe(1);
+  });
+});

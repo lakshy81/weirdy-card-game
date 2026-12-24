@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type PlayerView, type Suit, type Trick, MAX_BID, SUITS, cardId } from "@weirdy/engine";
 import { REACTIONS, REACTION_NAMES, type Reaction } from "@weirdy/protocol";
 import type { ClientStatus, GameClient, Seat } from "../game/client";
+import { playHandOver, playYourTurn, reduceMotion, useKeepAwake, useSoundSetting } from "../game/device";
 import { CardFace, SUIT_NAME, SUIT_SYMBOL } from "./CardFace";
 import { RulesDialog } from "./Rules";
 
@@ -40,6 +41,9 @@ const secondsLeft = (at: number, now: number) => Math.max(0, Math.ceil((at - now
 
 export function Table(props: Props) {
   const { client, onPlayAgain, onQuit, trickClearDelay = TRICK_CLEAR_DELAY } = props;
+  useState(() => {
+    tableOpenedAt = performance.now();
+  });
   const [view, setView] = useState(() => client.current());
   const [status, setStatus] = useState<ClientStatus>(() => client.status());
   // In a practice game, the Rules window pauses the game while it's open, unless it was already paused.
@@ -88,6 +92,20 @@ export function Table(props: Props) {
   const myTurn = view.turn === me;
   // While a finished trick is shown, no one is highlighted, so it's clear who won it.
   const highlighted = showingTrick ? null : view.turn;
+
+  // The screen stays on while the game is going; phones would otherwise go dark between turns.
+  useKeepAwake(view.phase !== "gameOver");
+
+  // Sounds: a chime when it becomes your turn, and another when a hand is over.
+  const [sound, setSound] = useSoundSetting();
+  const yourTurnNow = myTurn && highlighted === me && !paused;
+  const handOverNow = !showingTrick && (view.phase === "handOver" || view.phase === "gameOver");
+  const before = useRef({ yourTurnNow, handOverNow });
+  useEffect(() => {
+    if (sound && yourTurnNow && !before.current.yourTurnNow) playYourTurn();
+    if (sound && handOverNow && !before.current.handOverNow) playHandOver();
+    before.current = { yourTurnNow, handOverNow };
+  }, [sound, yourTurnNow, handOverNow]);
   const others = Array.from({ length: view.playerCount - 1 }, (_, i) => (me + 1 + i) % view.playerCount);
   const playable = new Set(view.legalActions.flatMap((a) => (a.type === "play" ? [a.card] : [])));
   const box = (seat: number) => (
@@ -119,6 +137,16 @@ export function Table(props: Props) {
           )}
         </span>
         <span className="bar-buttons">
+          <button
+            type="button"
+            className="link icon"
+            onClick={() => setSound(!sound)}
+            aria-label={sound ? "Sound on" : "Sound off"}
+            aria-pressed={sound}
+            title={sound ? "Sound on: tap to turn off" : "Sound off: tap to turn on"}
+          >
+            {sound ? "🔔" : "🔕"}
+          </button>
           <button
             type="button"
             className="link"
@@ -266,7 +294,9 @@ function PlayerBox(props: {
   const info = seats[seat];
   const away = status.away.includes(seat);
   const clock = isTurn && status.turnEndsAt !== null && !status.paused ? secondsLeft(status.turnEndsAt, props.now) : null;
-  const classes = ["player", isTurn ? "turn" : "", away ? "away" : ""].filter(Boolean).join(" ");
+  const classes = ["player", isTurn ? "turn" : "", isTurn && seat === props.me ? "my-turn" : "", away ? "away" : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className={classes} aria-current={isTurn ? "true" : undefined} data-seat={seat}>
       <div className="name">
@@ -346,21 +376,50 @@ function TrickArea({ view, seats, showFinished }: { view: PlayerView; seats: rea
   const trick: Trick | null = playing ?? (showFinished ? (view.tricks.at(-1) ?? null) : null);
   // With 5 or 6 players, a phone shows the trick in two rows of 3 (see styles.css).
   const classes = view.playerCount >= 5 ? "trick two-rows" : "trick";
-  if (!trick || view.phase === "bidding" || view.phase === "trump") {
-    return <div className={`${classes} empty`} />;
-  }
+  // Room for two rows is only kept once cards are being played, leaving room for the bid buttons.
+  if (view.phase === "bidding" || view.phase === "trump") return <div className="trick empty" />;
+  if (!trick) return <div className={`${classes} empty`} />;
   return (
     <div className={classes}>
       {trick.plays.map((play) => (
-        <figure key={cardId(play.card)} className={trick.winner === play.seat ? "played winner" : "played"}>
+        <PlayedCard key={cardId(play.card)} seat={play.seat} winner={trick.winner === play.seat}>
           <CardFace card={play.card} trump={play.card.suit === view.trump} raised={trick.winner === play.seat} />
           <figcaption>
             {seats[play.seat]?.name}
             {trick.winner === play.seat && <strong> wins</strong>}
           </figcaption>
-        </figure>
+        </PlayedCard>
       ))}
     </div>
+  );
+}
+
+/** Cards already on the table when the screen opens (after a reload, say) don't slide in. */
+let tableOpenedAt = 0;
+
+/** A card on the table. When it's played, it slides in from the player's box. */
+function PlayedCard(props: { seat: number; winner: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card || reduceMotion() || performance.now() - tableOpenedAt < 300) return;
+    const from = document.querySelector(`.player[data-seat="${props.seat}"]`)?.getBoundingClientRect();
+    if (!from) return;
+    const to = card.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    card.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.6)`, opacity: 0.3 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" },
+    );
+  }, []);
+  return (
+    <figure ref={ref} className={props.winner ? "played winner" : "played"}>
+      {props.children}
+    </figure>
   );
 }
 

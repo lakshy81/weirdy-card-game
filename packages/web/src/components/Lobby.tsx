@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@weirdy/engine";
 import type { RoomState } from "@weirdy/protocol";
+import { copyText } from "../game/device";
 import type { OnlineConnection } from "../game/online";
 import { HowToPlay } from "./Rules";
 
@@ -11,18 +12,19 @@ export function Lobby({ connection, room, onLeave }: { connection: OnlineConnect
   const [shared, setShared] = useState<string | null>(null);
   const count = room.seats.length;
 
+  // The phone's share sheet is only offered on secure (https) pages; Copy link works everywhere.
+  const canShare = typeof navigator.share === "function";
+
   async function share() {
     try {
-      if (navigator.share) {
-        await navigator.share({ title: "Weirdy", text: `Join my Weirdy game: code ${room.code}`, url: link });
-        return;
-      }
-      await navigator.clipboard.writeText(link);
-      setShared("Link copied.");
-    } catch {
-      // Sharing isn't available here (for example over plain http): the link is shown to copy.
-      setShared("Copy the link below, or tell them the code.");
+      await navigator.share({ title: "Weirdy", text: `Join my Weirdy game: code ${room.code}`, url: link });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") setShared("Sharing didn't work here. Use Copy link instead.");
     }
+  }
+
+  async function copy() {
+    setShared((await copyText(link)) ? "Link copied. Paste it into a message." : "Couldn't copy: select the link below and copy it.");
   }
 
   return (
@@ -33,10 +35,21 @@ export function Lobby({ connection, room, onLeave }: { connection: OnlineConnect
         <p className="code" aria-label={`Game code ${room.code.split("").join(" ")}`}>
           {room.code}
         </p>
-        <button type="button" className="secondary" onClick={share}>
-          Share link
-        </button>
-        {shared && <p className="hint">{shared}</p>}
+        <div className="buttons">
+          <button type="button" className="secondary" onClick={copy}>
+            Copy link
+          </button>
+          {canShare && (
+            <button type="button" className="secondary" onClick={share}>
+              Share…
+            </button>
+          )}
+        </div>
+        {shared && (
+          <p className="hint" role="status">
+            {shared}
+          </p>
+        )}
         <p className="link-text">{link}</p>
       </section>
 

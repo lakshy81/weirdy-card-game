@@ -324,7 +324,9 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 8px 8px max(12px, env(safe-area-inset-bottom));
+  /* Clear of the iPhone's notch and home bar, also when the phone is turned sideways. */
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
 }
 
 .bar {
@@ -1002,4 +1004,110 @@ input:focus-visible {
   font-weight: 800;
   text-align: center;
   vertical-align: 0.1em;
+}
+
+/* The sound switch in the top bar. */
+.link.icon {
+  padding-left: 8px;
+  padding-right: 8px;
+  line-height: 1;
+}
+
+/* When it's your turn, your box and the bid or trump buttons glow gently. */
+.player.my-turn,
+.mine .actions {
+  animation: your-turn 1.6s ease-in-out infinite;
+}
+
+@keyframes your-turn {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 193, 78, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px 3px rgba(242, 193, 78, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player.my-turn,
+  .mine .actions {
+    animation: none;
+    box-shadow: 0 0 10px 2px rgba(242, 193, 78, 0.45);
+  }
+}
+
+/* The start and room screens keep clear of the notch and home bar too. */
+.home {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+
+/* The smallest phones: the reaction buttons stay on one row, and the bid buttons on two. */
+@media (max-width: 359px) {
+  .mine .actions {
+    gap: 6px;
+    padding: 10px;
+  }
+  .mine .choice {
+    min-width: 38px;
+  }
+  .reaction-button {
+    min-width: 33px;
+    min-height: 36px;
+    font-size: 1.1rem;
+  }
+}
+
+/* A phone turned sideways is short: tighter spacing, and your box sits beside the reactions (and
+   the bid or trump buttons), so your cards stay on the screen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .table {
+    gap: 6px;
+  }
+  .center {
+    min-height: 0;
+    gap: 4px;
+  }
+  .trick {
+    padding-top: 4px;
+  }
+  .mine {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+  }
+  .mine .player {
+    width: auto;
+    flex: 0 1 260px;
+  }
+  .mine .hand {
+    flex-basis: 100%;
+    padding-top: 2px;
+  }
+  :root {
+    --card-w: 52px;
+    --card-h: 74px;
+  }
+  .card .pip {
+    font-size: 1.9rem;
+  }
+  .mine .player {
+    flex-basis: 200px;
+  }
+  .mine .actions {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .mine .choice {
+    min-width: 38px;
+    min-height: 38px;
+  }
+  /* Sideways, even a 6-card trick fits in one row. */
+  .trick.two-rows {
+    display: flex;
+    min-height: calc(var(--card-h) + 22px);
+  }
 }

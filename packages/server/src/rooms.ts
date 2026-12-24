@@ -12,6 +12,7 @@ import {
   type ServerMessage,
 } from "@weirdy/protocol";
 import { COMPUTER_NAMES, Table, type TableOptions } from "@weirdy/table";
+import { type AddressLimits, LastMinute } from "./limits";
 
 /** One device's connection to the server. */
 export interface Connection {
@@ -34,6 +35,8 @@ interface Seat {
   /** The secret that gets a person their seat back after a dropped connection. */
   key: string | null;
   connections: Set<Connection>;
+  /** The person chose to leave during the game (rather than losing their connection). */
+  left: boolean;
 }
 
 const newKey = () => randomBytes(18).toString("base64url");
@@ -49,8 +52,15 @@ export class Room {
   constructor(
     code: string,
     private readonly settings: RoomSettings,
+    /** Where the room was created from, for the limits per address. */
+    readonly address = "",
   ) {
     this.code = code;
+  }
+
+  /** Every person has chosen to leave, so no one will come back to it. */
+  get abandoned(): boolean {
+    return this.seats.every((s) => s.computer || s.left);
   }
 
   get started(): boolean {
@@ -67,7 +77,7 @@ export class Room {
   join(name: string, connection: Connection): string | null {
     if (this.table) return "This game has already started.";
     if (this.seats.length >= MAX_PLAYERS) return `This game is full (${MAX_PLAYERS} players).`;
-    const seat: Seat = { name, computer: false, key: newKey(), connections: new Set([connection]) };
+    const seat: Seat = { name, computer: false, key: newKey(), connections: new Set([connection]), left: false };
     this.seats.push(seat);
     this.touch();
     connection.send({ t: "joined", code: this.code, seat: this.seats.length - 1, key: seat.key! });
@@ -81,6 +91,7 @@ export class Room {
     if (seat < 0) return "Your seat in this game wasn't found.";
     connection.send({ t: "joined", code: this.code, seat, key });
     this.seats[seat]!.connections.add(connection);
+    this.seats[seat]!.left = false;
     this.touch();
     this.table?.setAway(seat, false);
     this.broadcast();
@@ -121,7 +132,7 @@ export class Room {
         if (this.seats.length >= MAX_PLAYERS) return `A game has at most ${MAX_PLAYERS} players.`;
         const used = new Set(this.seats.map((s) => s.name));
         const name = COMPUTER_NAMES.find((n) => !used.has(n)) ?? `Computer ${this.seats.length + 1}`;
-        this.seats.push({ name, computer: true, key: null, connections: new Set() });
+        this.seats.push({ name, computer: true, key: null, connections: new Set(), left: false });
         break;
       }
       case "removeSeat": {
@@ -183,7 +194,10 @@ export class Room {
     const info = this.seats[seat]!;
     if (this.table) {
       info.connections.delete(connection);
-      if (info.connections.size === 0) this.table.setAway(seat, true);
+      if (info.connections.size === 0) {
+        info.left = true;
+        this.table.setAway(seat, true);
+      }
       return;
     }
     this.seats.splice(seat, 1);
@@ -257,10 +271,14 @@ export class Room {
 /** All the rooms on this server. */
 export class Rooms {
   private readonly rooms = new Map<string, Room>();
+  /** Rooms created from each address in the last minute. */
+  private readonly created = new LastMinute();
 
   constructor(
     private readonly settings: RoomSettings,
     private readonly maxRooms = MAX_ROOMS,
+    /** Limits per address, or null for none. */
+    private readonly limits: Pick<AddressLimits, "rooms" | "roomsPerMinute"> | null = null,
   ) {}
 
   get size(): number {
@@ -268,13 +286,23 @@ export class Rooms {
   }
 
   /** A new room, with this person as its host. Returns why it can't be made, or the room. */
-  create(name: string, connection: Connection): Room | string {
+  create(name: string, connection: Connection, address = ""): Room | string {
     if (this.rooms.size >= this.maxRooms) return "The server has too many games right now. Try again later.";
+    if (this.limits) {
+      const held = [...this.rooms.values()].filter((r) => r.address === address).length;
+      if (held >= this.limits.rooms) {
+        return "Too many games are open from your network. Leave one, or try again later.";
+      }
+      if (this.created.count(address) >= this.limits.roomsPerMinute) {
+        return "Too many new games from your network. Try again in a minute.";
+      }
+    }
+    this.created.add(address);
     let code: string;
     do {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
     } while (this.rooms.has(code));
-    const room = new Room(code, this.settings);
+    const room = new Room(code, this.settings, address);
     this.rooms.set(code, room);
     room.join(name, connection);
     return room;
@@ -284,7 +312,15 @@ export class Rooms {
     return this.rooms.get(code);
   }
 
-  /** Removes rooms no one has been connected to for a while. */
+  /** Removes a room once everyone has chosen to leave it. */
+  removeIfAbandoned(room: Room): void {
+    if (room.abandoned && this.rooms.get(room.code) === room) {
+      room.close();
+      this.rooms.delete(room.code);
+    }
+  }
+
+  /** Removes rooms no one has been connected to for a while, and old records of new rooms. */
   sweep(now = Date.now()): void {
     for (const [code, room] of this.rooms) {
       if (room.isIdle(now)) {
@@ -292,6 +328,7 @@ export class Rooms {
         this.rooms.delete(code);
       }
     }
+    this.created.prune(now);
   }
 
   closeAll(): void {

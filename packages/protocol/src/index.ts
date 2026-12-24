@@ -172,5 +172,8 @@ export type ServerMessage =
   | { t: "joined"; code: string; seat: number; key: string }
   | { t: "room"; room: RoomState }
   | { t: "reaction"; seat: number; reaction: Reaction }
-  /** Something you asked for can't be done. `fatal` means go back to the start. */
-  | { t: "error"; message: string; fatal?: boolean };
+  /**
+   * Something you asked for can't be done. `fatal` means go back to the start; `gone` means the
+   * game or seat no longer exists, so its key can be forgotten.
+   */
+  | { t: "error"; message: string; fatal?: boolean; gone?: boolean };
