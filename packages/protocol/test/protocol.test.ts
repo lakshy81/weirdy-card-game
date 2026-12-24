@@ -48,6 +48,7 @@ describe("messages from a device", () => {
       key: "abcdefghijklmnop_-12",
     });
     expect(parse({ t: "move", action: { type: "bid", bid: 3 } })).toEqual({ t: "move", action: { type: "bid", bid: 3 } });
+    expect(parse({ t: "ping", extra: 1 })).toEqual({ t: "ping" });
     expect(parse({ t: "move", action: { type: "chooseTrump", suit: "hearts" } })).toEqual({
       t: "move",
       action: { type: "chooseTrump", suit: "hearts" },

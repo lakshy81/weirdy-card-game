@@ -1,7 +1,7 @@
 // An online game: this device's connection to the game server, and the game it is in.
 
 import type { Action, PlayerView } from "@weirdy/engine";
-import type { ClientMessage, Reaction, RoomState, ServerMessage } from "@weirdy/protocol";
+import { type ClientMessage, PING_INTERVAL, type Reaction, type RoomState, type ServerMessage } from "@weirdy/protocol";
 import type { ClientStatus, GameClient, Seat } from "./client";
 
 /** What this device asks the server for when it connects. */
@@ -52,6 +52,8 @@ export class OnlineConnection {
   private closed = false;
   private attempts = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /** Pings the server every few minutes, so a host that sleeps when idle keeps the game going. */
+  private readonly pinger = setInterval(() => this.send({ t: "ping" }), PING_INTERVAL);
   private readonly listeners = new Set<() => void>();
   private readonly reactionListeners = new Set<(seat: number, reaction: Reaction) => void>();
   private readonly onVisible = () => {
@@ -92,6 +94,7 @@ export class OnlineConnection {
 
   close(): void {
     this.closed = true;
+    clearInterval(this.pinger);
     if (this.retry) clearTimeout(this.retry);
     document.removeEventListener("visibilitychange", this.onVisible);
     this.ws?.close();

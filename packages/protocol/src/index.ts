@@ -66,7 +66,12 @@ export type ClientMessage =
   | { t: "pause" }
   | { t: "resume" }
   | { t: "playAgain" }
-  | { t: "react"; reaction: Reaction };
+  | { t: "react"; reaction: Reaction }
+  /** Nothing to do: sent every few minutes so a host that sleeps when idle keeps the game going. */
+  | { t: "ping" };
+
+/** How often an open page sends a ping, in milliseconds (the host sleeps after 15 minutes). */
+export const PING_INTERVAL = 4 * 60 * 1000;
 
 /** The largest message a device may send, in bytes. */
 export const MAX_MESSAGE_BYTES = 1024;
@@ -129,6 +134,7 @@ export function parseClientMessage(text: string): ClientMessage | null {
     case "pause":
     case "resume":
     case "playAgain":
+    case "ping":
       return { t: raw.t };
     default:
       return null;

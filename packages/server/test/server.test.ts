@@ -166,6 +166,25 @@ describe("the game server", () => {
     const sneaky = await fetch(`${base}/..%2f..%2fpackage.json`);
     expect(await sneaky.text()).not.toContain('"workspaces"');
   });
+
+  it("answers the host's health check", async () => {
+    const health = await fetch(`http://127.0.0.1:${server.port}/health`);
+    expect(health.status).toBe(200);
+    expect(await health.text()).toBe("ok");
+  });
+
+  it("takes pings quietly, before and after joining a game", async () => {
+    const device = new Device();
+    await device.opened;
+    device.send({ t: "ping" });
+    device.send({ t: "create", name: "Lee" });
+    await device.waitFor((m) => m.t === "joined");
+    device.send({ t: "ping" });
+    device.send({ t: "addComputer" });
+    await device.room((r) => r.seats.length === 2);
+    expect(device.messages.filter((m) => m.t === "error")).toEqual([]);
+    device.close();
+  });
 });
 
 describe("the game server's limits per address", () => {
