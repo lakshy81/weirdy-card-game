@@ -2,6 +2,8 @@
 
 A trick-taking card game for 3 to 6 players. Players bid how many tricks they will take, and score points for making their bid. The game is played over several hands, until a player reaches 15 points.
 
+Weirdy was invented by Sundar D. Lakshminarayanan.
+
 ## Cards
 
 **Rank**, highest first, in every suit: **J, A, K, Q, 10, 9, 8, 7, 6, 5**. The Jack is the highest card of each suit. 4s, 3s and 2s are never used.

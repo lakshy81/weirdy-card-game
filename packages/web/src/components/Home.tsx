@@ -139,6 +139,7 @@ export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = n
       </section>
       <HowToPlay players={players} />
       <InstallHint />
+      <Credits />
     </main>
   );
 }
@@ -162,5 +163,27 @@ function InstallHint() {
         </p>
       )}
     </section>
+  );
+}
+
+const INVENTOR = "Sundar D. Lakshminarayanan";
+const WEB_VERSION = ["Sundar D. Lakshminarayanan", "Geetha B. Lakshminarayanan", "Jessica L. Jarecki", "Lakshmi N. Bairavasundaram"];
+
+/** Who made Weirdy. Each name is kept on one line. */
+export function Credits() {
+  const name = (n: string) => <span className="person">{n}</span>;
+  return (
+    <footer className="credits">
+      <p>Weirdy was invented by {name(INVENTOR)}.</p>
+      <p>
+        Web version designed and built by{" "}
+        {WEB_VERSION.map((n, i) => (
+          <span key={n}>
+            {name(n)}
+            {i < WEB_VERSION.length - 2 ? ", " : i === WEB_VERSION.length - 2 ? " and " : "."}
+          </span>
+        ))}
+      </p>
+    </footer>
   );
 }
