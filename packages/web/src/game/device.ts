@@ -162,3 +162,66 @@ export async function copyText(text: string): Promise<boolean> {
 
 /** Whether the person has asked their device for less motion. */
 export const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Installing to the home screen. Chrome (on Android and computers) offers a prompt the page can
+// show with a button; iPhones have no prompt, only Share > Add to Home Screen.
+
+interface InstallPrompt extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+let installPrompt: InstallPrompt | null = null;
+const installListeners = new Set<() => void>();
+
+/** Keeps Chrome's install prompt for later. Called at start-up, since Chrome offers it only once. */
+export function watchForInstall(): void {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault(); // Shown from the start screen's button instead of Chrome's own bar.
+    installPrompt = event as InstallPrompt;
+    for (const listener of installListeners) listener();
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    for (const listener of installListeners) listener();
+  });
+}
+
+/** Whether the game is running from the home screen (installed) rather than in the browser. */
+export function isInstalled(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+/** iPhones and iPads (which call themselves a Mac, but have a touch screen). */
+const isApple = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+export type InstallOption = { kind: "button"; install: () => void } | { kind: "iphone" } | null;
+
+/** How this device can install the game, if it can and hasn't already. */
+export function useInstallOption(): InstallOption {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const listener = () => refresh((n) => n + 1);
+    installListeners.add(listener);
+    return () => {
+      installListeners.delete(listener);
+    };
+  }, []);
+  if (isInstalled()) return null;
+  if (installPrompt) {
+    const prompt = installPrompt;
+    return {
+      kind: "button",
+      install: () => {
+        installPrompt = null;
+        void prompt.prompt().catch(() => {});
+        for (const listener of installListeners) listener();
+      },
+    };
+  }
+  return isApple() ? { kind: "iphone" } : null;
+}

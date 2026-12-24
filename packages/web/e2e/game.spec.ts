@@ -275,3 +275,17 @@ test("a chime plays on each of your turns, also after the phone pauses the page'
   await playTurns(3);
   expect(await tones()).toBeGreaterThanOrEqual(before + 4);
 });
+
+test("iPhones are told how to add the game to the home screen", async ({ browser, page }) => {
+  const iphone = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
+  });
+  const onIphone = await iphone.newPage();
+  await onIphone.goto("/");
+  await expect(onIphone.getByLabel("Install")).toHaveText("To open Weirdy like an app: tap Share, then Add to Home Screen.");
+  // Elsewhere there's nothing to show until the browser offers to install (not in a test browser).
+  await page.goto("/");
+  await expect(page.getByLabel("Install")).toHaveCount(0);
+  await iphone.close();
+});

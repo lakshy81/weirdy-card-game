@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@weirdy/engine": "0.1.0",
