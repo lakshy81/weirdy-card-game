@@ -119,14 +119,23 @@ The app sends only which one of these it is, never text, so there's nothing to m
 
 **Where the server runs.**
 - **First:** on the owner's Mac. The server also serves the web app, so anyone on the same Wi-Fi opens an address like `http://192.168.1.20:3000`. The Mac must stay awake while games are played, and macOS asks once to allow incoming connections.
-- **Then:** on Render's free plan, with a secure (https) address that works from anywhere (chosen 2026-12-24 over Fly.io, which needs a credit card, and Cloudflare, which would need the server rewritten). `render.yaml` describes the service, so it is created in Render with New > Blueprint. Render builds with `npm ci && npm run build` and starts `npm run serve` (the server with `--public`, on the port Render gives in `PORT`), using the Node version in `.node-version`. Each change merged into main is put live, which restarts the server.
+- **Then:** on Render's free plan, with a secure (https) address that works from anywhere (chosen 2026-12-24 over Fly.io, which needs a credit card, and Cloudflare, which would need the server rewritten). The game is live at https://weirdy.onrender.com. `render.yaml` records the service's settings; the live service was set up by hand, so Render doesn't read the file, and the two must be kept the same (New > Blueprint with this repo would make the service from the file). Render builds with `npm ci && npm run build` and starts `npm run serve` (the server with `--public`, on the port Render gives in `PORT`), using the Node version in `.node-version`. Each change merged into main is put live, which restarts the server.
 
 **Render's free plan.**
 - The server sleeps after 15 minutes with no incoming traffic, and the next visitor waits about a minute for it to wake. Moves count as traffic, and every open game page also sends a ping every 4 minutes, so a paused game or a waiting room doesn't let it sleep and lose the game.
 - 750 free hours a month: enough for one service awake all month.
 - Render may restart a free service at any time, which ends games in progress.
 - The server answers Render's health checks at `/health`.
-- Render doesn't document how it passes on each device's address. The first deploy runs with `WEIRDY_LOG_ADDRESSES=1`, which logs the address headers of each connection; after checking them from two devices on different networks, the server is set to read the right one and the logging is turned off.
+- Render doesn't document how it passes on each device's address, so it was checked (see "Checking a new host"). Render runs Cloudflare in front of the server.
+
+**Checking a new host.** The limits per address only work if the server counts each device's real address, and a device must not be able to claim another one. A hosting service passes the address on in headers, and services differ, so do this check on every new host before relying on the limits, and again if the host changes how it works:
+1. Deploy with `WEIRDY_TRUST_PROXY=1` and `WEIRDY_LOG_ADDRESSES=1`. The server's startup lines must say "reading addresses from X-Forwarded-For" and "Logging each connection's address headers"; if they don't, the settings weren't applied.
+2. Open the game on two devices on different networks (for example a laptop on Wi-Fi and a phone on mobile data). In the server's log, each `connection:` line must be "counted as" that device's real address, and the two devices must differ. If every line shows the same address, the server is counting the host's own computers, and the limits would treat all players as one.
+3. Run `npm run check:host -- <the game's address>`. It connects with fake addresses (198.51.100.x) in `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP` and `CF-Connecting-IP`, one at a time. Every resulting `connection:` line must be counted as the computer's real address, never a fake one; a connection the host refuses is fine too.
+4. If a check fails, change `clientAddress` in `packages/server/src/limits.ts` to read the header the host does control, and check again.
+5. Remove `WEIRDY_LOG_ADDRESSES`, so the log stops recording players' addresses.
+
+Render, checked on 2026-12-24: the address is in `X-Forwarded-For`, `True-Client-IP` and `CF-Connecting-IP` (there is no `X-Real-IP`). A laptop on Wi-Fi and a phone on mobile data counted as different addresses (the phone's changed between connections, as mobile networks' addresses often do, which only makes the limits looser for phones). A fake `X-Forwarded-For` was kept, with the real address added at the end, and the server counts only the last one, so it counted the real address; a fake `True-Client-IP` was replaced with the real address; a fake `CF-Connecting-IP` was refused by Cloudflare (403). So no change was needed.
 
 Rooms and games are kept in the server's memory. A game in progress is lost if the server restarts, which is acceptable for the first versions.
 
@@ -229,6 +238,7 @@ Node.js (version 22 or later) is needed. In the repository folder:
 - `npm run dev:wifi` to also open it to phones and computers on the same Wi-Fi, at the address it prints;
 - `npm start` to build the web app and serve it on the Wi-Fi, without the development tools;
 - `npm run serve` to serve the built web app on a hosting service (`--public`: no Wi-Fi addresses listed, the port from `PORT`);
+- `npm run check:host -- <address>` to check that a hosting service passes on devices' real addresses (see "Checking a new host");
 - `npx playwright install chromium` once, then `npm run test:e2e` for the browser tests (they start their own server on port 3100), or `npm run check:all` for everything.
 
 Two options in the address help with testing a practice game: `?seed=123` deals the same game again, and `?fast` makes computer players move at once (and clears finished tricks after 0.3 seconds), for example http://localhost:3000/?seed=123&fast. Starting the server with `WEIRDY_FAST=1` makes online games quick too: computer players move at once and a turn lasts 3 seconds.
