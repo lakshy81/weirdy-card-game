@@ -6,9 +6,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @weirdy/web",
-    "dev:wifi": "npm run dev:wifi -w @weirdy/web",
+    "dev": "tsx watch --clear-screen=false packages/server/src/main.ts --dev",
+    "dev:wifi": "tsx watch --clear-screen=false packages/server/src/main.ts --dev --wifi",
     "build": "npm run build -w @weirdy/web",
+    "start": "npm run build && tsx packages/server/src/main.ts --wifi",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

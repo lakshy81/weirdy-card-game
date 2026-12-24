@@ -4,14 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "dev:wifi": "vite --host",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build"
   },
   "dependencies": {
-    "@weirdy/bots": "0.1.0",
     "@weirdy/engine": "0.1.0",
+    "@weirdy/protocol": "0.1.0",
+    "@weirdy/table": "0.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
