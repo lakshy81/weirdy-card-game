@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "check:all": "npm run check && npm run build && npm run test:e2e",
-    "serve": "tsx packages/server/src/main.ts --public"
+    "serve": "tsx packages/server/src/main.ts --public",
+    "check:host": "tsx packages/server/scripts/check-host.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

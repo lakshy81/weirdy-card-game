@@ -20,6 +20,7 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/e2e",
+    "packages/*/scripts",
     "*.config.ts",
     "packages/*/*.config.ts"
   ]

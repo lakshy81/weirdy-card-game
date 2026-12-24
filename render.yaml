@@ -1,5 +1,9 @@
 # The game on Render (https://render.com/docs/blueprint-spec): a free web service that builds the
-# web app and runs the game server. Create it in Render with New > Blueprint, choosing this repo.
+# web app and runs the game server, live at https://weirdy.onrender.com.
+#
+# The live service was set up by hand on 2026-12-24 (New > Web Service), so Render doesn't read this
+# file: it's the record of the service's settings. Keep the two the same when changing either. To
+# make the service again, use New > Blueprint with this repo, which reads this file.
 services:
   - type: web
     name: weirdy
@@ -14,10 +18,8 @@ services:
     # progress.
     autoDeployTrigger: commit
     envVars:
-      # Read each player's address from the header Render's proxy adds (see limits.ts).
+      # Read each player's address from the X-Forwarded-For header Render adds (see limits.ts and
+      # "Checking a new host" in DESIGN.md, which also says how this was checked). For a check, add
+      # WEIRDY_LOG_ADDRESSES=1 for a while, then remove it: the log then holds players' addresses.
       - key: WEIRDY_TRUST_PROXY
-        value: "1"
-      # For the first deploy only: logs each connection's address headers, to check which one
-      # holds the player's real address. Remove once checked: the log then holds players' addresses.
-      - key: WEIRDY_LOG_ADDRESSES
         value: "1"
