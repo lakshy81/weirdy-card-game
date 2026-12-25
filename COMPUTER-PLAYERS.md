@@ -90,7 +90,7 @@ Strong counts cards, works out how likely each card is to win, bids with the oth
    The scales are higher than Standard's, since Strong takes more tricks with the same cards.
 2. If that bid, rounded, is higher than every bid so far, bid it.
 3. If not, the hand is only worth its best suit as trump if Strong wins the bidding, which takes a bid one more than the highest so far (the first of equal bids wins). If the hand's value is within 0.6 of that, it bids that to win the bidding and name trump.
-4. Otherwise someone else will name trump, so it values its hand with an average of its other suits as trump, which is usually much less, and bids that.
+4. Otherwise someone else will name trump. That is usually their own strong suit, where Strong's hand is likely to be weak, so it counts none of its cards as trumps: only its Jacks, Aces and Kings (0.8, 0.4 and 0.15 each), scaled the same way. It bids that.
 
 ### Its aim for the hand
 
@@ -130,27 +130,28 @@ Simulated games, measured with `npm run measure -w @weirdy/bots`.
 
 | Players | A fair share of wins | Strong wins | Strong's points a hand | Standard's points a hand |
 |---|---|---|---|---|
-| 3 | 33% | 55% | 3.0 | 1.7 |
-| 4 | 25% | 44% | 2.1 | 1.4 |
-| 5 | 20% | 34% | 1.7 | 1.3 |
-| 6 | 17% | 31% | 1.7 | 1.3 |
+| 3 | 33% | 56% | 3.2 | 1.7 |
+| 4 | 25% | 51% | 2.5 | 1.4 |
+| 5 | 20% | 40% | 2.0 | 1.3 |
+| 6 | 17% | 34% | 1.9 | 1.4 |
 
 **Every seat the same level** (2,000 games for each number of players):
 
 | Players | Standard: average bid | An even share of 11 tricks | Standard: bids made | Standard: hands a game | Strong: average bid | Strong: bids made | Strong: hands a game |
 |---|---|---|---|---|---|---|---|
-| 3 | 3.46 | 3.67 | 70% | 4.2 | 3.58 | 64% | 4.3 |
-| 4 | 2.61 | 2.75 | 70% | 5.0 | 2.90 | 56% | 5.7 |
-| 5 | 2.20 | 2.20 | 67% | 5.7 | 2.32 | 57% | 6.4 |
-| 6 | 1.76 | 1.83 | 72% | 6.1 | 1.89 | 60% | 7.0 |
+| 3 | 3.46 | 3.67 | 70% | 4.2 | 3.15 | 76% | 4.1 |
+| 4 | 2.61 | 2.75 | 70% | 5.0 | 2.55 | 68% | 5.1 |
+| 5 | 2.20 | 2.20 | 67% | 5.7 | 1.95 | 70% | 5.8 |
+| 6 | 1.76 | 1.83 | 72% | 6.1 | 1.52 | 75% | 6.4 |
 
-Between Strong players fewer bids are made, because each spoils the others' bids once its own is made, so games take a hand or so longer.
+Strong players spoil each other's bids once their own are made, so between them a bid is harder to make; they bid a little lower to allow for it.
 
 What the measurements showed while Strong was tuned:
 - Bidding higher than Standard pays, mostly by winning the bidding and naming trump. Bidding much higher pays against Standard players but not against equally good ones: Strong players then outbid each other and most bids fail. The scales are a middle way that does well against both.
 - Spoiling other players' bids is worth about 2 points of win rate.
 - Leading trump only to draw trumps, and leading winners in other suits otherwise, is worth about 3 points of win rate with 3 to 5 players (none measurable with 6).
 - Leading Jacks outside trump before drawing trumps makes no measurable difference; it's done because it's how people play the game.
+- When someone else will name trump, counting none of its cards as trumps is much better than valuing the hand with its other suits as trump, which counted its own cards in those suits as trumps. With every seat Strong, bids made rose from 56–64% to 68–76%, and games got about a hand shorter; against Standard players it wins 1 to 7 points more often.
 - Near 15, bidding only what's needed to reach 15 made Strong weaker: a higher score and a higher bid also win ties at 15.
 
 ## What they still don't do

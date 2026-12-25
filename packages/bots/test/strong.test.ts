@@ -92,3 +92,18 @@ describe("the Strong computer player", () => {
     expect(strongBid(view(after, 2))).toBeLessThan(first);
   });
 });
+
+describe("the Strong player's bid when someone else will name trump", () => {
+  it("counts only its high cards, none as trumps", () => {
+    // Long clubs, but low ones: worth something only if clubs were trump. After a bid of 6,
+    // someone else will name trump, so only the Jack and Ace count.
+    const hand = [
+      c("J", "spades"), c("A", "hearts"), c("10", "clubs"), c("9", "clubs"), c("8", "clubs"),
+      c("7", "clubs"), c("6", "clubs"), c("5", "clubs"), c("6", "diamonds"), c("5", "diamonds"), c("7", "hearts"),
+    ];
+    let s = newGame(3, { seed: 3 });
+    s = { ...s, dealer: 1, turn: 2, bids: [{ seat: 0, bid: 6 }], hands: [s.hands[0]!, s.hands[1]!, hand] };
+    // (0.8 + 0.4) x 1.25 = 1.5, which rounds to 2.
+    expect(strongBid(view(s, 2))).toBe(2);
+  });
+});
