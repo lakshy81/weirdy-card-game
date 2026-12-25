@@ -11,13 +11,12 @@ import {
   type Play,
   type PlayerView,
   type Suit,
-  SUITS,
   cardId,
   cardsFor,
   rankStrength,
   trickWinner,
 } from "@weirdy/engine";
-import { bestTrump, handValue } from "./value";
+import { bestTrump, handValue, trickChance } from "./value";
 
 /**
  * How much the hand values are worth with this many players, for the Strong player's own play.
@@ -59,15 +58,16 @@ export function chooseStrongAction(view: PlayerView): Action {
 /**
  * The bid. With its best suit as trump the hand is worth more, but only if this player wins the
  * bidding: an earlier bid that's higher (or equal, since the first of equal bids wins) means
- * someone else will name trump, so the hand is valued without its best suit as trump. When the
+ * someone else will name trump, so the hand is valued with none of its cards as trumps. When the
  * hand is nearly worth one more than the highest bid so far, it stretches to win the bidding.
  */
 export function strongBid(view: PlayerView): number {
   const scale = STRONG_SCALE[view.playerCount] ?? 1;
   const best = bestTrump(view.hand);
   const own = handValue(view.hand, best) * scale;
-  const others = SUITS.filter((suit) => suit !== best);
-  const otherTrump = (others.reduce((sum, suit) => sum + handValue(view.hand, suit), 0) / others.length) * scale;
+  // Someone else's trump is usually their own strong suit, where this hand is likely to be weak,
+  // so none of its cards are counted as trumps: only its Jacks, Aces and Kings.
+  const otherTrump = view.hand.reduce((sum, card) => sum + trickChance(card, null), 0) * scale;
   const highest = Math.max(-1, ...view.bids.map((b) => b.bid));
   const clamp = (bid: number) => Math.max(0, Math.min(view.hand.length, bid));
 
