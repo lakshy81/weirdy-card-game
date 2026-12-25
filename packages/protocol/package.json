@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@weirdy/engine": "0.1.0"
+    "@weirdy/engine": "0.1.0",
+    "@weirdy/bots": "0.1.0"
   }
 }

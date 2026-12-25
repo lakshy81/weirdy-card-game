@@ -39,6 +39,12 @@ test("friends join with a code, the host adds a computer player and starts", asy
 
   await host.getByRole("button", { name: "Add computer player" }).click();
   await expect(friend.locator(".seats li")).toHaveCount(3);
+  // The host chooses how well the computer players play; the friend is told.
+  await expect(friend.getByText("Computer players: Standard.")).toBeVisible();
+  await host.getByRole("button", { name: "Strong" }).click();
+  await expect(host.getByRole("button", { name: "Strong" })).toHaveAttribute("aria-pressed", "true");
+  await expect(friend.getByText("Computer players: Strong.")).toBeVisible();
+  await expect(friend.getByRole("button", { name: "Strong" })).toHaveCount(0);
   await host.getByRole("button", { name: "Start game" }).click();
 
   for (const page of [host, friend]) {

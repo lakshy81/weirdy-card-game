@@ -100,12 +100,25 @@ describe("the host before the game", () => {
     expect(devices[1]!.room.game?.view.seat).toBe(1);
   });
 
+  it("chooses how well the computer players play, until the game starts", () => {
+    const { room, devices } = roomWith("Lee", "Sam", "Kai");
+    const [host, guest] = [devices[0]!, devices[1]!];
+    expect(guest.room.level).toBe("standard");
+    room.handle(host, { t: "setLevel", level: "strong" });
+    expect(guest.room.level).toBe("strong");
+    room.handle(host, { t: "start" });
+    room.handle(host, { t: "setLevel", level: "standard" });
+    expect(host.errors()).toEqual(["The game has started."]);
+    expect(guest.room.level).toBe("strong");
+  });
+
   it("is the only one who can do those things", () => {
     const { room, devices } = roomWith("Lee", "Sam", "Kai");
     const guest = devices[1]!;
     for (const t of ["addComputer", "start", "pause", "resume", "playAgain"] as const) room.handle(guest, { t });
     room.handle(guest, { t: "removeSeat", seat: 2 });
-    expect(guest.errors()).toEqual(Array(6).fill("Only the player who created the game can do that."));
+    room.handle(guest, { t: "setLevel", level: "strong" });
+    expect(guest.errors()).toEqual(Array(7).fill("Only the player who created the game can do that."));
     expect(devices[0]!.room.game).toBeNull();
   });
 

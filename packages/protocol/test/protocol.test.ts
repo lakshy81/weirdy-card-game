@@ -62,6 +62,8 @@ describe("messages from a device", () => {
       expect(parse({ t })).toEqual({ t });
     }
     expect(parse({ t: "removeSeat", seat: 2 })).toEqual({ t: "removeSeat", seat: 2 });
+    expect(parse({ t: "setLevel", level: "strong" })).toEqual({ t: "setLevel", level: "strong" });
+    expect(parse({ t: "setLevel", level: "standard" })).toEqual({ t: "setLevel", level: "standard" });
   });
 
   it("keep only the fields they need", () => {
@@ -71,6 +73,8 @@ describe("messages from a device", () => {
   it("are refused when anything is wrong", () => {
     const bad = [
       { t: "nonsense" },
+      { t: "setLevel" },
+      { t: "setLevel", level: "expert" },
       { t: "create" },
       { t: "create", name: "   " },
       { t: "join", code: "WX7K" },

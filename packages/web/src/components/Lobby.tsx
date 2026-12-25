@@ -3,6 +3,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@weirdy/engine";
 import type { RoomState } from "@weirdy/protocol";
 import { copyText } from "../game/device";
 import type { OnlineConnection } from "../game/online";
+import { LEVEL_NAMES, LevelChoice } from "./LevelChoice";
 import { HowToPlay } from "./Rules";
 
 /** The room before the game: who's here, the code to share, and (for the host) the start. */
@@ -87,6 +88,11 @@ export function Lobby({ connection, room, onLeave }: { connection: OnlineConnect
             </li>
           ))}
         </ul>
+        {isHost ? (
+          <LevelChoice level={room.level} onChange={(level) => connection.send({ t: "setLevel", level })} />
+        ) : (
+          <p className="hint">Computer players: {LEVEL_NAMES[room.level]}.</p>
+        )}
         {isHost ? (
           <div className="buttons">
             <button

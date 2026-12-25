@@ -1,6 +1,9 @@
 // The messages between a player's device and the game server, sent as JSON over a WebSocket.
 // Everything a device sends is checked here before the server acts on it.
 
+import { LEVELS, type Level } from "@weirdy/bots";
+
+export { LEVELS, type Level };
 import { type Action, MAX_BID, type PlayerView, SUITS, type Suit } from "@weirdy/engine";
 
 // Names and room codes
@@ -59,6 +62,8 @@ export type ClientMessage =
   | { t: "rejoin"; code: string; key: string }
   | { t: "addComputer" }
   | { t: "removeSeat"; seat: number }
+  /** The host chooses how well the computer players play, before the game starts. */
+  | { t: "setLevel"; level: Level }
   | { t: "start" }
   | { t: "leave" }
   | { t: "move"; action: Action }
@@ -121,6 +126,8 @@ export function parseClientMessage(text: string): ClientMessage | null {
     }
     case "removeSeat":
       return Number.isInteger(raw.seat) ? { t: "removeSeat", seat: raw.seat as number } : null;
+    case "setLevel":
+      return LEVELS.includes(raw.level as Level) ? { t: "setLevel", level: raw.level as Level } : null;
     case "move": {
       const action = parseAction(raw.action);
       return action ? { t: "move", action } : null;
@@ -169,6 +176,8 @@ export interface RoomState {
   mySeat: number;
   hostSeat: number;
   seats: SeatInfo[];
+  /** How well the computer players play. */
+  level: Level;
   /** Null before the host starts the game. */
   game: GameSnapshot | null;
 }
