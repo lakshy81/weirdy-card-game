@@ -28,8 +28,6 @@ export const STRONG_SCALE: Record<number, number> = { 3: 1.25, 4: 0.8, 5: 0.72, 
 export const TUNING = {
   /** How far a bid may stretch above the hand's value, to win the bidding and name trump. */
   stretch: 0.6,
-  /** A card this likely to win the trick is a sure winner. */
-  sure: 0.9,
   /** A card this likely to win is worth playing to take a trick. */
   likely: 0.5,
   /** Leading, a card this likely to win is led to take a trick. */
@@ -289,10 +287,9 @@ class Knowledge {
       return this.lowest(winners);
     }
 
-    // Taking: win with the cheapest card that will probably hold up.
+    // Taking: win with the cheapest card that will probably hold up (when trumping, its lowest
+    // trump, unless a player still to play is likely to trump higher).
     if (winners.length === 0) return this.discard(legal);
-    const sure = winners.filter((card) => chance.get(card)! >= TUNING.sure);
-    if (sure.length > 0) return this.lowest(sure);
     const likely = winners.filter((card) => chance.get(card)! >= TUNING.likely);
     if (likely.length > 0) return this.lowest(likely);
     // Nothing is likely to hold. When it needs every trick left, try the best chance anyway;

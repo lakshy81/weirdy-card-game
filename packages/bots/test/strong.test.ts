@@ -45,6 +45,15 @@ describe("the Strong computer player", () => {
     expect(card(chooseAction(view(turnOf(s, 1, hand), 1), "standard"))).toBe(cardId(c("J", "spades")));
   });
 
+  it("trumps with its lowest trump early in a hand", () => {
+    // Hearts are trump. Seat 0 led a spade; seat 1 has none, needs tricks, and seat 2 is still to
+    // play. Early in the hand, seat 2 is unlikely to have run out of spades too.
+    const s = playing([0, 2, 4], "hearts");
+    const hand = [c("J", "hearts"), c("A", "hearts"), c("6", "hearts"), c("9", "clubs"), c("8", "diamonds")];
+    const state = turnOf(s, 1, hand, [{ seat: 0, card: c("K", "spades") }]);
+    expect(card(chooseAction(view(state, 1), "strong"))).toBe(cardId(c("6", "hearts")));
+  });
+
   it("keeps its high cards when it can't beat the trick", () => {
     // Seat 1 bid 2 and has made it; spades were led with the Jack. It plays its lowest spade.
     const s = playing([0, 2, 4], "hearts");

@@ -115,7 +115,7 @@ Strong counts cards, works out how likely each card is to win, bids with the oth
 ### Following
 
 - **Take:**
-  - The cheapest card that is all but sure to win (a chance of 9 in 10 or more), or else the cheapest that will probably win (1 in 2).
+  - The cheapest card that will probably win (a chance of at least 1 in 2). When it has none of the suit led, that's its lowest trump, unless a player still to play is likely to trump higher.
   - If no card is likely to win: the best chance anyway when it needs every trick that's left, or when the chance is at least 3 in 10; otherwise it throws a card away and keeps its winners.
 - **Spoil:** if the trick is being won by a player who needs tricks, or a player still to play needs them, it takes the trick with the cheapest card that will probably win. If a player who bid 0 is winning the trick, it leaves it to them. Otherwise it throws a card away.
 - **Avoid:** the highest card that doesn't win, which gets rid of a card that could win a trick later. If every card it may play wins so far, the one most likely to be beaten by the players still to play.
@@ -130,17 +130,17 @@ Simulated games, measured with `npm run measure -w @weirdy/bots`.
 
 | Players | A fair share of wins | Strong wins | Strong's points a hand | Standard's points a hand |
 |---|---|---|---|---|
-| 3 | 33% | 56% | 3.2 | 1.7 |
-| 4 | 25% | 51% | 2.5 | 1.4 |
-| 5 | 20% | 40% | 2.0 | 1.3 |
-| 6 | 17% | 34% | 1.9 | 1.4 |
+| 3 | 33% | 56% | 3.3 | 1.7 |
+| 4 | 25% | 53% | 2.6 | 1.4 |
+| 5 | 20% | 43% | 2.1 | 1.3 |
+| 6 | 17% | 36% | 2.0 | 1.3 |
 
 **Every seat the same level** (2,000 games for each number of players):
 
 | Players | Standard: average bid | An even share of 11 tricks | Standard: bids made | Standard: hands a game | Strong: average bid | Strong: bids made | Strong: hands a game |
 |---|---|---|---|---|---|---|---|
-| 3 | 3.46 | 3.67 | 70% | 4.2 | 3.15 | 76% | 4.1 |
-| 4 | 2.61 | 2.75 | 70% | 5.0 | 2.55 | 68% | 5.1 |
+| 3 | 3.46 | 3.67 | 70% | 4.2 | 3.14 | 77% | 4.1 |
+| 4 | 2.61 | 2.75 | 70% | 5.0 | 2.55 | 68% | 5.0 |
 | 5 | 2.20 | 2.20 | 67% | 5.7 | 1.95 | 70% | 5.8 |
 | 6 | 1.76 | 1.83 | 72% | 6.1 | 1.52 | 75% | 6.4 |
 
@@ -149,6 +149,7 @@ Strong players spoil each other's bids once their own are made, so between them 
 What the measurements showed while Strong was tuned:
 - Bidding higher than Standard pays, mostly by winning the bidding and naming trump. Bidding much higher pays against Standard players but not against equally good ones: Strong players then outbid each other and most bids fail. The scales are a middle way that does well against both.
 - Spoiling other players' bids is worth about 2 points of win rate.
+- Taking a trick with the cheapest card that will probably win does better than preferring a card that is all but sure to win: about 2 points of win rate with 4 to 6 players. When trumping in the first 5 tricks of a hand, it now uses its lowest trump 93% of the time, up from 83%.
 - Leading trump only to draw trumps, and leading winners in other suits otherwise, is worth about 3 points of win rate with 3 to 5 players (none measurable with 6).
 - Leading Jacks outside trump before drawing trumps makes no measurable difference; it's done because it's how people play the game.
 - When someone else will name trump, counting none of its cards as trumps is much better than valuing the hand with its other suits as trump, which counted its own cards in those suits as trumps. With every seat Strong, bids made rose from 56–64% to 68–76%, and games got about a hand shorter; against Standard players it wins 1 to 7 points more often.
