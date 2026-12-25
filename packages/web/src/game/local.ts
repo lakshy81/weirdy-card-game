@@ -1,6 +1,7 @@
 // A practice game, played entirely in the browser: one person against computer players.
 
 import type { Action, PlayerView } from "@weirdy/engine";
+import type { Level } from "@weirdy/protocol";
 import { COMPUTER_NAMES, Table } from "@weirdy/table";
 import type { ClientStatus, GameClient, Seat } from "./client";
 
@@ -11,6 +12,8 @@ export interface LocalGameOptions {
   players: number;
   /** The person's name. They sit in seat 0. */
   name: string;
+  /** How well the computer players play. */
+  level?: Level;
   /** Fixes the deals, to replay a game. */
   seed?: number;
   /** How long a computer player takes to move, in milliseconds. */
@@ -35,6 +38,7 @@ export class LocalGame implements GameClient {
     // No time limit for the person: it's their own game.
     this.table = new Table({
       computers: this.seats.map((s) => s.computer),
+      ...(options.level === undefined ? {} : { level: options.level }),
       ...(options.seed === undefined ? {} : { seed: options.seed }),
       ...(options.moveDelay === undefined ? {} : { moveDelay: options.moveDelay }),
       ...(options.trickDelay === undefined ? {} : { trickDelay: options.trickDelay }),

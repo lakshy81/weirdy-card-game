@@ -5,12 +5,14 @@
 // Used both by the practice game in the browser and by the game server, so they behave the same.
 // It knows nothing about screens or networks.
 
-import { chooseAction } from "@weirdy/bots";
+import { type Level, chooseAction } from "@weirdy/bots";
 import { type Action, type GameState, type PlayerView, apply, newGame, startNextHand, view } from "@weirdy/engine";
 
 export interface TableOptions {
   /** One entry per seat, in playing order: true for a computer player, false for a person. */
   computers: boolean[];
+  /** How well the computer players play, and the one that moves for a person whose time runs out. */
+  level?: Level;
   /** Fixes the deals, to replay a game. */
   seed?: number;
   /** How long a computer player takes to move, in milliseconds. */
@@ -57,6 +59,7 @@ export const DEFAULT_TRICK_DELAY = 2000;
 export class Table {
   private game: GameState;
   private readonly computers: boolean[];
+  private readonly level: Level;
   private readonly moveDelay: number;
   private readonly trickDelay: number;
   private readonly turnLimit: number | null;
@@ -76,6 +79,7 @@ export class Table {
 
   constructor(options: TableOptions) {
     this.computers = [...options.computers];
+    this.level = options.level ?? "standard";
     this.game = newGame(this.computers.length, options.seed === undefined ? {} : { seed: options.seed });
     this.moveDelay = options.moveDelay ?? DEFAULT_MOVE_DELAY;
     this.trickDelay = options.trickDelay ?? DEFAULT_TRICK_DELAY;
@@ -190,7 +194,7 @@ export class Table {
 
   /** A computer player moves for a seat: a computer player's own, or a person's whose time ran out. */
   private moveFor(seat: number): void {
-    const result = apply(this.game, seat, chooseAction(view(this.game, seat)));
+    const result = apply(this.game, seat, chooseAction(view(this.game, seat), this.level));
     if (!result.ok) throw new Error(`Computer move for seat ${seat}: ${result.error}`);
     if (!this.isComputer(seat)) this.playedFor.add(seat);
     this.update(result.state);

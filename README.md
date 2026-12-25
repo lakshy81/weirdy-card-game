@@ -1,6 +1,6 @@
 # Weirdy
 
-A trick-taking card game for 3 to 6 players. Bid how many tricks you'll take, then take them. Play with friends online, on phones or computers, or practise against computer players.
+A trick-taking card game for 3 to 6 players. Bid how many tricks you'll take, then take them. Play with friends online, on phones or computers, or practise against computer players, at Standard or Strong level.
 
 **Play:** https://weirdy.onrender.com (on a phone, add it to the home screen to open it like an app). The first visit after a quiet spell can take about a minute while the server wakes up.
 
@@ -23,7 +23,7 @@ The full rules are in [RULES.md](RULES.md).
 
 1. Type your name and choose **Create a game**.
 2. Share the 4-character code or the link (**Copy link** on the room screen).
-3. Friends join with the code or link; the host can fill empty seats with computer players, then starts the game.
+3. Friends join with the code or link; the host can fill empty seats with computer players, choose how well they play (Standard or Strong), then starts the game.
 
 Each turn has a 1-minute clock, after which a computer player moves for that person. The host can pause the game. Players can react with a fixed set of emoji, and a player whose phone drops off can come back to their seat.
 
@@ -31,7 +31,7 @@ Each turn has a 1-minute clock, after which a computer player moves for that per
 
 - [RULES.md](RULES.md): the rules of the game.
 - [DESIGN.md](DESIGN.md): how the program is built: the packages, online play, limits, hosting, screens, testing, and commands for working on it.
-- [COMPUTER-PLAYERS.md](COMPUTER-PLAYERS.md): how the computer players decide what to do, and ideas for making them stronger.
+- [COMPUTER-PLAYERS.md](COMPUTER-PLAYERS.md): how the two levels of computer player (Standard and Strong) decide what to do, how strong they are, and ideas for other levels.
 
 ## The code
 
@@ -40,7 +40,7 @@ TypeScript throughout, in one repository with six packages:
 | Package | What it does |
 |---|---|
 | `packages/engine` | The rules as code. |
-| `packages/bots` | The computer players. |
+| `packages/bots` | The computer players, Standard and Strong. |
 | `packages/table` | One game's timing: computer moves, the turn clock, pause. |
 | `packages/protocol` | The messages between the app and the server, and their checks. |
 | `packages/server` | The game server: rooms, WebSockets, limits, and serving the web app. |

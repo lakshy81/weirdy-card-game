@@ -86,12 +86,19 @@ test("only cards of the suit led can be played", async ({ page }) => {
   }
 });
 
-test("remembers the name and number of players", async ({ page }) => {
-  await startGame(page, "Robin", 5);
+test("remembers the name, number of players and computer players' level", async ({ page }) => {
+  await page.goto("/?fast&seed=21");
+  await expect(page.getByRole("button", { name: "Standard" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Strong" }).click();
+  await expect(page.getByText("They count cards")).toBeVisible();
+  await page.getByLabel("Your name").fill("Robin");
+  await page.getByRole("button", { name: "5", exact: true }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
   await page.getByRole("button", { name: "Quit" }).click();
   await expect(page.getByLabel("Your name")).toHaveValue("Robin");
   await expect(page.getByRole("button", { name: "5", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("You and 4 computer players, on this device.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Strong" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("pause holds the computer players until Resume", async ({ page }) => {

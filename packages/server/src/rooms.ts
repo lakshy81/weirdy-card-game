@@ -10,6 +10,7 @@ import {
   type GameSnapshot,
   type RoomState,
   type ServerMessage,
+  type Level,
 } from "@weirdy/protocol";
 import { COMPUTER_NAMES, Table, type TableOptions } from "@weirdy/table";
 import { type AddressLimits, LastMinute } from "./limits";
@@ -45,6 +46,7 @@ export class Room {
   readonly code: string;
   private seats: Seat[] = [];
   private hostSeat = 0;
+  private level: Level = "standard";
   private table: Table | null = null;
   private readonly lastReaction = new Map<number, number>();
   private lastActivity = Date.now();
@@ -145,6 +147,11 @@ export class Room {
         if (message.seat < this.hostSeat) this.hostSeat--;
         break;
       }
+      case "setLevel":
+        if (!isHost) return hostOnly;
+        if (this.table) return "The game has started.";
+        this.level = message.level;
+        break;
       case "start":
         if (!isHost) return hostOnly;
         if (this.table) return "The game has started.";
@@ -210,7 +217,7 @@ export class Room {
 
   private startTable(): void {
     this.table?.close();
-    const table = new Table({ ...this.settings, computers: this.seats.map((s) => s.computer) });
+    const table = new Table({ ...this.settings, computers: this.seats.map((s) => s.computer), level: this.level });
     this.seats.forEach((s, seat) => {
       if (!s.computer && s.connections.size === 0) table.setAway(seat, true);
     });
@@ -246,6 +253,7 @@ export class Room {
       code: this.code,
       mySeat: seat,
       hostSeat: this.hostSeat,
+      level: this.level,
       seats: this.seats.map((s) => ({ name: s.name, computer: s.computer, connected: s.computer || s.connections.size > 0 })),
       game: this.table ? this.snapshot(this.table, seat) : null,
     };

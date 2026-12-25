@@ -140,6 +140,13 @@ input:focus-visible {
   min-width: 60px;
 }
 
+/* Standard and Strong: words, so wider. */
+.choice.level {
+  min-width: 110px;
+  padding: 0 14px;
+  font-size: 1rem;
+}
+
 .card.suit-spades,
 .choice.suit-spades { color: var(--spades); }
 .card.suit-hearts,

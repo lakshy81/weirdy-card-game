@@ -1,21 +1,21 @@
 // Computer players. A computer player is given only its own view of the game, never the full
 // state, so it can't see other players' cards. It returns one of the view's legal actions.
 //
-// This first one uses simple rules of thumb, described in COMPUTER-PLAYERS.md. Keep that file
-// in step when changing how they play.
+// There are two levels, described in COMPUTER-PLAYERS.md: Standard (simple rules of thumb, in this
+// file) and Strong (strong.ts). Keep that file in step when changing how they play.
 
-import {
-  type Action,
-  type Card,
-  type PlayerView,
-  type Suit,
-  SUITS,
-  cardId,
-  rankStrength,
-  trickWinner,
-} from "@weirdy/engine";
+import { type Action, type Card, type PlayerView, cardId, rankStrength, trickWinner } from "@weirdy/engine";
+import { chooseStrongAction } from "./strong";
+import { bestTrump, handValue } from "./value";
 
-export function chooseAction(view: PlayerView): Action {
+export { strongBid } from "./strong";
+
+/** How well a computer player plays. */
+export const LEVELS = ["standard", "strong"] as const;
+export type Level = (typeof LEVELS)[number];
+
+export function chooseAction(view: PlayerView, level: Level = "standard"): Action {
+  if (level === "strong") return chooseStrongAction(view);
   const legal = view.legalActions;
   const first = legal[0];
   if (!first) throw new Error("This seat has no move to make");
@@ -29,30 +29,12 @@ export function chooseAction(view: PlayerView): Action {
   }
 }
 
-/** How likely a card is to take a trick, if `trump` were trump. */
-function trickChance(card: Card, trump: Suit): number {
-  const strength = rankStrength(card.rank); // J = 10, A = 9, K = 8, Q = 7 ...
-  if (card.suit === trump) return strength >= 8 ? 0.4 + (strength - 7) * 0.2 : 0.35;
-  if (strength === 10) return 0.8;
-  if (strength === 9) return 0.4;
-  if (strength === 8) return 0.15;
-  return 0;
-}
-
-function handValue(hand: readonly Card[], trump: Suit): number {
-  return hand.reduce((sum, card) => sum + trickChance(card, trump), 0);
-}
-
-function bestTrump(hand: readonly Card[]): Suit {
-  return SUITS.reduce((best, suit) => (handValue(hand, suit) > handValue(hand, best) ? suit : best));
-}
-
 /**
- * How much the card values above are worth with this many players. With more players a card is
+ * How much the card values are worth with this many players. With more players a card is
  * more likely to be beaten, and with two decks (4 to 6 players) every card has a twin. Measured
  * from simulated games between computer players.
  */
-const PLAYER_SCALE: Record<number, number> = { 3: 1.1, 4: 0.7, 5: 0.6, 6: 0.55 };
+const PLAYER_SCALE: Record<number, number> = { 3: 1.1, 4: 0.65, 5: 0.6, 6: 0.55 };
 
 /** About how many tricks this hand would take with its best suit as trump. */
 export function estimateTricks(hand: readonly Card[], players: number): number {
@@ -75,8 +57,10 @@ function chooseCard(view: PlayerView): Card {
   const plays = view.currentTrick?.plays ?? [];
 
   if (plays.length === 0) {
-    // Leading: lead strength when tricks are needed, otherwise the weakest card.
-    return wantsTricks ? highest(legal) : lowest(legal);
+    // Leading: when tricks are needed, its highest card outside trump (trumps are kept for taking
+    // tricks later); otherwise its weakest card.
+    const side = legal.filter((card) => card.suit !== trump);
+    return wantsTricks ? highest(side.length > 0 ? side : legal) : lowest(legal);
   }
 
   const wins = (card: Card) => trickWinner([...plays, { seat: view.seat, card }], trump) === view.seat;
@@ -86,6 +70,10 @@ function chooseCard(view: PlayerView): Card {
     // Win as cheaply as possible, or throw away the weakest card.
     return winners.length > 0 ? lowest(winners) : lowest(legal);
   }
-  // Bid made (or bid 0): stay under the winning card, getting rid of the highest card that loses.
-  return losers.length > 0 ? highest(losers) : highest(winners);
+  // It bid 0: stay under the winning card, getting rid of the highest card that loses, which might
+  // otherwise win a trick later.
+  if (myBid === 0) return losers.length > 0 ? highest(losers) : highest(winners);
+  // Bid made: extra tricks earn nothing but cost nothing either, so keep the high cards and play
+  // the lowest.
+  return lowest(legal);
 }

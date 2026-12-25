@@ -1,15 +1,19 @@
 import { type FormEvent, useState } from "react";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@weirdy/engine";
-import { CODE_LENGTH, NAME_MAX_LENGTH, cleanCode } from "@weirdy/protocol";
+import { CODE_LENGTH, LEVELS, type Level, NAME_MAX_LENGTH, cleanCode } from "@weirdy/protocol";
 import { useInstallOption } from "../game/device";
+import { LevelChoice } from "./LevelChoice";
 import { HowToPlay } from "./Rules";
 
 const NAME_KEY = "weirdy.name";
 const PLAYERS_KEY = "weirdy.players";
+const LEVEL_KEY = "weirdy.level";
 
 export interface GameSetup {
   name: string;
   players: number;
+  /** How well the computer players play. */
+  level: Level;
 }
 
 function remembered(key: string): string | null {
@@ -44,6 +48,10 @@ export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = n
   const [players, setPlayers] = useState(() => {
     const saved = Number(remembered(PLAYERS_KEY));
     return saved >= MIN_PLAYERS && saved <= MAX_PLAYERS ? saved : 4;
+  });
+  const [level, setLevel] = useState<Level>(() => {
+    const saved = remembered(LEVEL_KEY) as Level;
+    return LEVELS.includes(saved) ? saved : "standard";
   });
   const trimmed = name.trim();
   const validCode = cleanCode(code);
@@ -112,7 +120,8 @@ export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = n
         <form
           onSubmit={withName((n) => {
             remember(PLAYERS_KEY, String(players));
-            onPractice({ name: n, players });
+            remember(LEVEL_KEY, level);
+            onPractice({ name: n, players, level });
           })}
         >
           <fieldset>
@@ -132,6 +141,7 @@ export function Home({ onPractice, onCreate, onJoin, initialCode = "", error = n
             </div>
             <p className="hint">You and {players - 1} computer players, on this device.</p>
           </fieldset>
+          <LevelChoice level={level} onChange={setLevel} />
           <button type="submit" className="secondary wide" disabled={!trimmed}>
             Start practice
           </button>
