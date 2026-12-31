@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newGame } from "@weirdy/engine";
-import { Table } from "../src";
+import { MAX_PLAY_DELAY, Table } from "../src";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -174,6 +174,20 @@ describe("a finished trick", () => {
     expect(table.state.currentTrick?.plays).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(table.state.currentTrick?.plays).toHaveLength(1);
+    table.close();
+  });
+
+  it("is followed by the leader's usual time, then quicker cards from the other computer players", () => {
+    const table = new Table({ computers: [false, true, true, true], seed: 7, moveDelay: 2000, trickDelay: 1000 });
+    playUntil(table, () => table.status().showingTrick && table.state.phase === "playing" && table.state.turn === 1);
+    vi.advanceTimersByTime(1000 + 1999);
+    expect(table.state.currentTrick?.plays).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(table.state.currentTrick?.plays).toHaveLength(1);
+    vi.advanceTimersByTime(MAX_PLAY_DELAY - 1);
+    expect(table.state.currentTrick?.plays).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(table.state.currentTrick?.plays).toHaveLength(2);
     table.close();
   });
 

@@ -15,7 +15,10 @@ export interface TableOptions {
   level?: Level;
   /** Fixes the deals, to replay a game. */
   seed?: number;
-  /** How long a computer player takes to move, in milliseconds. */
+  /**
+   * How long a computer player takes to move, in milliseconds. Playing a card takes at most
+   * MAX_PLAY_DELAY, except when leading after a trick.
+   */
   moveDelay?: number;
   /**
    * How long a finished trick is shown, in milliseconds, before the game goes on: before the
@@ -55,6 +58,8 @@ export const COMPUTER_NAMES = ["Ada", "Bo", "Cleo", "Dev", "Ezra"];
 
 export const DEFAULT_MOVE_DELAY = 2000;
 export const DEFAULT_TRICK_DELAY = 2000;
+/** The longest a computer player takes to play a card, except when leading after a trick. */
+export const MAX_PLAY_DELAY = 500;
 
 export class Table {
   private game: GameState;
@@ -250,7 +255,10 @@ export class Table {
     const seat = this.game.turn;
     if (seat === null) return;
     if (this.isComputer(seat) || (this.away.has(seat) && this.timedOutAway.has(seat))) {
-      return this.after(this.moveDelay, () => this.moveFor(seat));
+      const leadsAfterTrick = this.game.tricks.length > 0 && this.game.currentTrick?.plays.length === 0;
+      const quick = this.game.phase === "playing" && !leadsAfterTrick;
+      const delay = quick ? Math.min(this.moveDelay, MAX_PLAY_DELAY) : this.moveDelay;
+      return this.after(delay, () => this.moveFor(seat));
     }
     if (this.turnLimit === null) return;
     this.turnEndsAt = Date.now() + this.turnLimit;
